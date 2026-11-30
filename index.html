@@ -449,7 +449,7 @@ input[readonly]{opacity:.6;cursor:not-allowed}
 </div>
 <div class="top">
   <div class="brand">
-    <b>PSA</b><span class="v" title="v27.4 — Auto-Fix 재설계: 최소 침습 선택(지지·구속 완화 우선), 유도외팔보식 루프 크기·수평 루프·통과 후 축소, 표준 스케줄 두께 · v27.3 — 밸브 몸체 강성(면간거리·강체 구간) · 용기 노즐 유연성(사용자 강성 6×6) · v27.2 — AutoPIPE NTL 보정 R4-N1~N5: N1 스프링 ×N = 단품강성×N 등가 1개, N2 SPRG/CONS U? 설계플래그 N/Y · SYMB H/C, N3 BEND RAD 실반경·3D/5D·MDPT, N4 벤드 절점 부착점 N/M/F(점명 5번째 문자), N5 밸브·플랜지·집중질량 WGT 카드 · v27.1 — Auto-Fix 탐색·패널 분할·수량 · v27 — 분기(Tee) 방향·각도·세그먼트 분리(AutoPIPE/CAESAR 관례): B1 분기=새 세그먼트(segMeta), B2 방향 패드+래터럴 각도→Δ, B3 엔진 티 기하각·W350~W354, B4 NTL 세그먼트 문자/TEE DIR·ANGLE·GEOM, B5 보고서 세그먼트 구성표 · v26.1 — v26 + AutoPIPE 25 실측 비교(SA7) 반영: AP-01 NTL 부식여유 내보내기/임포트, AP-02 절점 보고값 카테고리별 최대, AP-03 AutoPIPE 다방향 SRSS 응력식 옵션(AutoPIPE 기준 프리셋), AP-04 스프링율 120 N/mm 가정 표기 · v26: 엔진 보정 R2 그룹(E1~E17/I5)·S_A (1A)/(1B) 선택·후프응력 보고·지진 2축 포락·반력 6성분·B31.1-2022 재질표·NTL 임포트 보정·보고서 리비전 (v25: F8~F13)">B31.1 · v27.4</span><!-- v27.1-UI --><!-- v26-C1 / v26.1 / v27 -->
+    <b>PSA</b><span class="v" title="v27.5 — 지지 설계 요건(AF3): 자중 처짐 2.5 mm(W313)·리프트오프(W314) 판정, 자동 개선안이 응력비+지지 요건(간격·처짐·변동률 25 %)까지 해소, 리지드/가변/콘스턴트 선정 규칙 · v27.4 — Auto-Fix 재설계: 최소 침습 선택(지지·구속 완화 우선), 유도외팔보식 루프 크기·수평 루프·통과 후 축소, 표준 스케줄 두께 · v27.3 — 밸브 몸체 강성(면간거리·강체 구간) · 용기 노즐 유연성(사용자 강성 6×6) · v27.2 — AutoPIPE NTL 보정 R4-N1~N5: N1 스프링 ×N = 단품강성×N 등가 1개, N2 SPRG/CONS U? 설계플래그 N/Y · SYMB H/C, N3 BEND RAD 실반경·3D/5D·MDPT, N4 벤드 절점 부착점 N/M/F(점명 5번째 문자), N5 밸브·플랜지·집중질량 WGT 카드 · v27.1 — Auto-Fix 탐색·패널 분할·수량 · v27 — 분기(Tee) 방향·각도·세그먼트 분리(AutoPIPE/CAESAR 관례): B1 분기=새 세그먼트(segMeta), B2 방향 패드+래터럴 각도→Δ, B3 엔진 티 기하각·W350~W354, B4 NTL 세그먼트 문자/TEE DIR·ANGLE·GEOM, B5 보고서 세그먼트 구성표 · v26.1 — v26 + AutoPIPE 25 실측 비교(SA7) 반영: AP-01 NTL 부식여유 내보내기/임포트, AP-02 절점 보고값 카테고리별 최대, AP-03 AutoPIPE 다방향 SRSS 응력식 옵션(AutoPIPE 기준 프리셋), AP-04 스프링율 120 N/mm 가정 표기 · v26: 엔진 보정 R2 그룹(E1~E17/I5)·S_A (1A)/(1B) 선택·후프응력 보고·지진 2축 포락·반력 6성분·B31.1-2022 재질표·NTL 임포트 보정·보고서 리비전 (v25: F8~F13)">B31.1 · v27.5</span><!-- v27.1-UI --><!-- v26-C1 / v26.1 / v27 -->
     <span class="sub">Power Piping Stress Analyzer</span>
   </div>
   <div class="spacer"></div>
@@ -2160,12 +2160,12 @@ function runAnalysis(input){
   if(supports.length===0) log('e','E202','정의된 지지/구속이 없습니다.');
 
   // ---- B31.1 Table 121.5 support spacing check ----
-  const weightSup = supports.filter(s=>['rigid','spring','constant'].includes(s.type)
-    && (s.dofs.includes(VUP) || s.dofs.length===6)).map(s=>s.node);
+  const weightSup = supports.filter(s=>!s.cases&&['rigid','spring','constant','matrix'].includes(s.type)
+    && (s.dofs.includes(VUP) || s.dofs.length===6)).map(s=>s.node);   /* v27.5: 수직 스너버(일시 전용)는 자중 지지 아님, 노즐(matrix) 포함 */
   const supSet=new Set(weightSup);
   const service = (input.SG>=0.9)?'water':'steam';
   if(weightSup.length>=2){
-    const dlen=(p,q)=>{const A=nodeById[p],B=nodeById[q];return Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z);};
+    const dlen=(p,q)=>{const A=nodeById[p],B=nodeById[q];const d=[A.x-B.x,A.y-B.y,A.z-B.z];d[VUP]=0;return Math.hypot(d[0],d[1],d[2]);};   /* v27.5: Table 121.5 는 수평관 경간 — 수직 구간(라이저)은 경간 길이에서 제외 */
     const adjN={}; nodes.forEach(n=>adjN[n.id]=[]); for(const e of elems){adjN[e.i].push(e.j);adjN[e.j].push(e.i);}
     let maxSpan=0,worst=null;
     for(const s of weightSup){ const dist={[s]:0},q=[s]; let near=Infinity;
@@ -2178,7 +2178,7 @@ function runAnalysis(input){
     /* v22-FIX-10: Table 121.5 는 규정 한계가 아닌 권장(suggested) 경간 — '허용'→'권장' 통일,
        DN600 초과 관경은 DN600 값으로 클램프 평가됨을 명시 */
     const spanNote=(Dnom>600)?' · DN600 초과 관경은 DN600 값 적용':'';
-    if(spanM>allow*1.001) log('w','W310',`지지 간격 초과: 최대 무지지 경간 ${spanM.toFixed(1)}m > 권장 최대 ${allow.toFixed(1)}m (B31.1 Table 121.5 suggested span; 표준중량관·보온 조건 기준, ${service==='water'?'액체':'증기/가스'}${spanNote}). 중간 지지 추가 권장.`,'N'+worst);
+    if(spanM>allow*1.001) log('w','W310',`지지 간격 초과: 최대 무지지 수평 경간 ${spanM.toFixed(1)}m > 권장 최대 ${allow.toFixed(1)}m (B31.1 Table 121.5 suggested span; 표준중량관·보온 조건 기준, ${service==='water'?'액체':'증기/가스'}${spanNote}). 중간 지지 추가 권장.`,'N'+worst);
     else log('s','I040',`지지 간격 만족: 최대 무지지 경간 ${spanM.toFixed(1)}m ≤ 권장 ${allow.toFixed(1)}m (B31.1 Table 121.5 suggested span${spanNote}).`);
   }
 
@@ -2489,11 +2489,52 @@ function runAnalysis(input){
   });
   hangers.forEach(h=>{ if(h.variation>0.25) log('w','W311',`베리어블 스프링 하중변동 ${(h.variation*100).toFixed(0)}% > 25% — 콘스턴트 행어 권장`,'N'+h.node); });
 
+  /* v27.5-AF3-1: 자중 처짐(sag) — 지지점(앵커·노즐·리지드 V·스프링·콘스턴트) 사이 경간마다 지속 케이스 수직변위를 양 끝 지지점의 현(chord) 기준으로 평가.
+     B31.1 Table 121.5 권장 경간은 처짐 2.5 mm(0.1 in)·굽힘 15.9 MPa 를 기준으로 산정된 값 — 처짐이 그 기준을 넘는 경간은 중간 지지 추가 대상.
+     분기점(티)은 지지가 없으면 경간 내부 점으로 통과, 자유단은 시작 지지점 기준(외팔보). 생성 절점(_gen) 포함. */
+  const SAG_LIMIT=2.54; const spans=[]; let maxSag=0,maxSagNode=null,maxSagSpan=null;
+  { const wset=new Set(supports.filter(x=>!x.cases&&['rigid','spring','constant','matrix'].includes(x.type)&&(x.dofs.includes(VUP)||x.dofs.length===6)).map(x=>x.node));   // 스너버/댐퍼(일시 전용)는 자중 지지가 아님
+    const adj={}; nodes.forEach(n=>adj[n.id]=[]); for(const e of elems){ adj[e.i].push(e.j); adj[e.j].push(e.i); }
+    const dy=id=>{ const k=sus.idx[id]; return (k==null)?0:(sus.u[k*6+VUP]||0); };
+    const dist=(p,q)=>{const A=nodeById[p],B=nodeById[q];return Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z);};
+    const disth=(p,q)=>{const A=nodeById[p],B=nodeById[q];const d=[A.x-B.x,A.y-B.y,A.z-B.z];d[VUP]=0;return Math.hypot(d[0],d[1],d[2]);};
+    const allowM=allowableSpan(Dnom,service); const seenE=new Set(); const ek=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+    for(const s0 of wset){ for(const nb0 of adj[s0]){ if(seenE.has(ek(s0,nb0))) continue; seenE.add(ek(s0,nb0));
+        const inner=[]; let cur=nb0, prev=s0, L=dist(s0,nb0), end=null, guard=0;
+        let junction=false, Lh=disth(s0,nb0);
+        while(guard++<2000){ if(wset.has(cur)){ end=cur; break; } inner.push({id:cur,L});
+          const nx=adj[cur].filter(v=>v!==prev&&!seenE.has(ek(cur,v)));
+          if(!nx.length){ if(adj[cur].length>1){ end=cur; junction=true; inner.pop(); } break; }   // 다른 경간이 이미 지난 분기점이면 그 점을 끝(의사 지지점)으로, 진짜 자유단만 외팔보
+          const v=nx[0]; seenE.add(ek(cur,v)); L+=dist(cur,v); Lh+=disth(cur,v); prev=cur; cur=v; }
+        const Lt=L; let sg=0, sgn=null;
+        /* 처짐은 수평 구간(sub-run)별로 — 경로를 수직 요소에서 끊고, 각 수평 구간의 양 끝점(지지점 또는 수직 레그와의 모서리)의 현 기준으로 내부 점 처짐 평가. 자유단 구간은 시작점 기준(외팔보) */
+        { const path=[s0,...inner.map(x=>x.id)].concat(end!=null?[end]:[]), pathL=[0,...inner.map(x=>x.L)].concat(end!=null?[Lt]:[]);
+          const isV=(p,q)=>{const A=nodeById[p],B=nodeById[q];const d=[B.x-A.x,B.y-A.y,B.z-A.z];const l=Math.hypot(d[0],d[1],d[2]);return l>0&&Math.abs(d[VUP])/l>0.7;};
+          const evalRun=(a,b)=>{ if(b-a<2) return; const La=pathL[a],Lb=pathL[b],da=dy(path[a]),db=dy(path[b]); const open=(b===path.length-1&&end==null);
+            for(let k=a+1;k<b;k++){ const chord=open?da:da+(db-da)*(pathL[k]-La)/(Lb-La); const v=Math.abs(dy(path[k])-chord); if(v>sg){sg=v;sgn=path[k];} } };
+          let i0=0; for(let i=0;i<path.length-1;i++){ if(isV(path[i],path[i+1])){ evalRun(i0,i); i0=i+1; } else if(i===path.length-2) evalRun(i0,i+1); } }
+        /* Table 121.5 는 수평관 경간 — 간격 초과 판정은 수평 투영 길이 Lh 로 */
+        const rec={a:s0,b:end,junction,L:Lt,Lh,sag:sg,sagNode:sgn,inner:inner.map(x=>x.id),innerL:inner.map(x=>x.L),over:(!junction&&Lh/1000>allowM*1.001),allow:allowM};
+        spans.push(rec); if(sg>maxSag){maxSag=sg;maxSagNode=sgn;maxSagSpan=rec;} } }
+    if(spans.length){ const lab=x=>x.b!=null?`N${x.a}–N${x.b}`:`N${x.a}–자유단`;
+      if(maxSag>SAG_LIMIT) log('w','W313',`자중 처짐 초과: 경간 ${lab(maxSagSpan)} (${(maxSagSpan.L/1000).toFixed(1)} m) 최대 처짐 ${maxSag.toFixed(1)} mm @${nodeById[maxSagNode]&&nodeById[maxSagNode].posLabel?nodeById[maxSagNode].posLabel:'N'+maxSagNode} > ${SAG_LIMIT} mm (B31.1 Table 121.5 권장 경간의 산정 기준 처짐 2.5 mm(0.1 in)) — 처짐 최대점 부근에 중간 지지 추가 권장`,'N'+maxSagSpan.a);
+      else log('s','I041',`자중 처짐 만족: 최대 ${maxSag.toFixed(1)} mm${maxSagSpan?' (경간 '+lab(maxSagSpan)+')':''} ≤ ${SAG_LIMIT} mm (Table 121.5 산정 기준 처짐)`); } }
+  /* v27.5-AF3-1: 리지드 수직 지지(rest/rod/strut V) 운전 반력 반전 — 자중 반력과 운전(자중+열) 반력의 부호가 다르면 리프트오프(rest) 또는 압축(rod) → 열이동을 허용하는 스프링/콘스턴트로 변경 대상 */
+  { const kk=['fx','fy','fz'][VUP];
+    for(const x of supports){ if(!['rest','rod','strut'].includes(x.kind)||!x.dofs.includes(VUP)||x.dofs.length!==1) continue;
+      const fm=nodeFM[x.node]; if(!fm) continue; const a=fm.sus[kk], b=fm.sus[kk]+fm.thr[kk];
+      if(Math.abs(a)>1&&a*b<0) log('w','W314',`운전 시 지지 반력 반전(${x.kind==='rod'?'로드 압축':'리프트오프'}): N${x.node} ${x.kind} 자중 반력 ${a.toFixed(0)} N → 운전(자중+열) ${b.toFixed(0)} N — 열이동을 허용하는 가변 스프링/콘스턴트 행어로 변경 검토`,'N'+x.node); } }
+  const supReqCodes=['W310','W311','W313','W314'].filter(cd=>logs.some(l=>l.code===cd));
+  /* v27.5-AF3-2: 지지 요건 연속 점수(자동 개선안 탐색용) — 경간별 수평 경간 초과비 합 + 경간별 처짐 초과비 합 + 행어별 변동률 초과비 합 + 반력반전 수. 합으로 두어 같은 길이 경간이 여러 개여도 하나씩 고칠 때마다 점수가 내려감. 0 이면 요건 충족 */
+  const spanAllowM=allowableSpan(Dnom,service); const maxSpanL=spans.reduce((m,x)=>(!x.junction&&x.b!=null&&x.Lh>m)?x.Lh:m,0)/1000;
+  const supScore=spans.reduce((t,x)=>t+((!x.junction&&x.b!=null)?Math.max(0,x.Lh/1000/spanAllowM-1):0)+Math.max(0,x.sag/SAG_LIMIT-1),0)
+    +hangers.reduce((t,h)=>t+Math.max(0,(h.variation||0)-0.25)/0.25,0)+0.3*logs.filter(l=>l.code==='W314').length;
+
   // max thermal displacement magnitude
   let maxDisp=0,maxDispNode=null;
   for(const nr of nodeRes){const d=Math.hypot(nr.d.x,nr.d.y,nr.d.z);if(d>maxDisp){maxDisp=d;maxDispNode=nr.id;}}
 
-  if(fail===0 && anchorCount>0) log('s','I001',`전체 코드 체크 통과 — 최대 응력비 ${Math.max(maxSusR,maxExpR,maxOccR,(RESULT_OPTIONS.includeHoopInMax&&RESULT_OPTIONS.reportHoop)?maxHoopR:0).toFixed(2)}${(RESULT_OPTIONS.includeHoopInMax&&RESULT_OPTIONS.reportHoop)?' (후프 포함)':''}.`);   /* v26-E15 */
+  if(fail===0 && anchorCount>0) log('s','I001',`전체 코드 체크 통과 — 최대 응력비 ${Math.max(maxSusR,maxExpR,maxOccR,(RESULT_OPTIONS.includeHoopInMax&&RESULT_OPTIONS.reportHoop)?maxHoopR:0).toFixed(2)}${(RESULT_OPTIONS.includeHoopInMax&&RESULT_OPTIONS.reportHoop)?' (후프 포함)':''}.${supReqCodes.length?' 단, 지지 설계 권고 '+supReqCodes.join('·')+' 잔존 — 자동 개선안이 함께 처리합니다.':''}`);   /* v26-E15 / v27.5-AF3-1 */
 
   // ---- Fail cause & solution advisor -------------------------------------
   // For each violated check, give the engineering cause and concrete success conditions.
@@ -2553,6 +2594,18 @@ function runAnalysis(input){
       fix:['해당 행어를 콘스턴트(정하중) 행어로 변경','스프링율이 낮은(이동에 둔감한) 스프링으로 선정','지지 위치 조정으로 열이동 감소'],
       target:'하중변동률 ≤ 25% (B31.1 121.7.3(d) 권장)'});   /* v26-E19 */
   }
+  if(logs.some(l=>l.code==='W313')){   /* v27.5-AF3-1 */
+    solutions.push({code:'W313',title:'자중 처짐 초과 — 2.5 mm (Table 121.5 산정 기준)',sev:'warn',
+      cause:'지지점 사이 자중 처짐이 Table 121.5 권장 경간의 산정 기준(처짐 2.5 mm · 굽힘 15.9 MPa)을 초과 → 배수 불량(드레인 포켓)·진동·지속응력 증가 우려.',
+      fix:['처짐 최대점 부근에 지지 추가 — 열 수직이동 < 3 mm 면 리지드, 그 외 가변 스프링(변동률 ≤ 25 %) / 콘스턴트','무지지 경간 단축(지지 재배치)'],
+      target:`경간별 최대 자중 처짐 ≤ ${SAG_LIMIT} mm (현재 ${maxSag.toFixed(1)} mm @N${maxSagNode})`});
+  }
+  if(logs.some(l=>l.code==='W314')){   /* v27.5-AF3-1 */
+    solutions.push({code:'W314',title:'리지드 지지 운전 반력 반전 (리프트오프/압축)',sev:'warn',
+      cause:'열팽창으로 배관이 리지드 지지에서 떠오르거나(rest) 로드가 압축되어(rod) 운전 중 지지 기능을 잃음.',
+      fix:['해당 지지를 가변 스프링(변동률 ≤ 25 %) 또는 콘스턴트 행어로 변경','열이동이 작은 위치로 지지 이동'],
+      target:'모든 리지드 수직 지지의 자중·운전 반력 부호 동일'});
+  }
   if(anchorCount===0){
     solutions.push({code:'E201',title:'구속(앵커) 없음',sev:'error',
       cause:'앵커/노즐이 없어 강체변위(rigid-body motion)가 발생 — 해석이 성립하지 않음.',
@@ -2606,8 +2659,9 @@ function runAnalysis(input){
               saBasis:RESULT_OPTIONS.saBasis, hoopIncluded:!!(RESULT_OPTIONS.includeHoopInMax&&RESULT_OPTIONS.reportHoop),
               occG:occ.g, occDirs:occ.dirs,
               fail, maxDisp, maxDispNode, anchorCount, nNode:nodes.length, nNodeGen:nGen, nElem:elems.length, nSeg:segments.length,
-              worstSusNode, worstExpNode, worstOccNode },  /* v22-FIX-19 / v26 */
-    disp, sus, thr, occ, input
+              worstSusNode, worstExpNode, worstOccNode,
+              supReq:supReqCodes.length, supReqCodes, supScore, maxSag, maxSagNode, sagLimit:SAG_LIMIT, maxSpanL, spanAllowM },  /* v22-FIX-19 / v26 / v27.5-AF3-1 */
+    spans, disp, sus, thr, occ, input
   };
 }
 
@@ -5823,12 +5877,74 @@ function fixThicken(c,r){
   return did;
 }
 // convert over-varying variable springs to constant hangers (W311)
+/* v27.5-AF3-4: 행어 선정 규칙(B31.1 121.7.3 / MSS SP-58) — 변동률 = 스프링율×열이동/설계하중 > 25 % 이면 ① 스프링율이 자동(미입력)인 스프링은 카탈로그 단계로 하향 선정해 ≤ 25 % 를 만족시키고
+   ② 하향으로 안 되거나(최저 15 N/mm 미만 필요) 사용자 지정 스프링율이면 콘스턴트 행어로 변경 */
+const SPRING_RATE_CATALOG=[150,120,100,80,60,50,40,30,25,20,15];
 function fixSpringToConstant(c,r){
-  const bad=new Set((r.hangers||[]).filter(h=>h.variation>0.25).map(h=>h.node));
-  let n=0; for(const nd of c.nodes){ for(const a of (nd.att||[])){ if((a.kind==='vspring_hanger'||a.kind==='vspring_support')&&bad.has(nd.id)){ a.kind=(a.kind.includes('support'))?'constant_support':'constant_hanger'; delete a.rate; n++;
-    c.changes.push({type:'spring2const',node:nd.id}); c.changedNodes.add(nd.id); } } }
-  if(n)c.log.push(`스프링 변동 과다(W311): ${n}개 → 콘스턴트 행어로 변경`);
-  return n>0;
+  const bad=(r.hangers||[]).filter(h=>h.variation>0.25);
+  let n=0,m=0; for(const h of bad){ const nd=c.nodes.find(x=>x.id===h.node); if(!nd) continue;
+    for(const a of (nd.att||[])){ if(a.kind!=='vspring_hanger'&&a.kind!=='vspring_support') continue;
+      const qty=h.qty||1; const needUnit=(h.movement>0&&h.load>0)?(0.25*h.load/h.movement)/qty:0;   // 단품 스프링율 상한 (N/mm)
+      const pick=(a.rate>0)?null:SPRING_RATE_CATALOG.find(k=>k<=needUnit*0.98);
+      if(pick){ a.rate=pick; m++; c.changes.push({type:'springrate',node:nd.id,rate:pick,variation:h.variation,movement:h.movement}); }
+      else { a.kind=(a.kind.includes('support'))?'constant_support':'constant_hanger'; delete a.rate; n++; c.changes.push({type:'spring2const',node:nd.id,movement:h.movement,variation:h.variation}); }
+      c.changedNodes.add(nd.id); } }
+  if(m)c.log.push(`스프링 변동 과다(W311): ${m}개 스프링율 하향 선정(변동률 ≤ 25 %, 카탈로그 단계)`);
+  if(n)c.log.push(`스프링 변동 과다(W311): ${n}개 → 콘스턴트 행어로 변경(스프링율 하향으로 25 % 불가${bad.some(h=>h.userRate)?' 또는 사용자 지정 스프링율':''})`);
+  return (n+m)>0;
+}
+/* v27.5-AF3-3: 처짐(W313)/간격(W310) 초과 경간에 지지 추가 — 후보 ① 처짐 최대점 1개소 ② 권장 경간 이내가 되도록 등간격 n=ceil(L/권장)−1 개소(지지 재배치).
+   생성 절점 위치는 그 좌표를 포함하는 현재 요소를 분할. 지지 형식: 그 점의 열 수직이동 < 3 mm 면 리지드, 그 외 가변 스프링(변동률은 AF3-4 규칙으로 후처리) */
+const WEIGHT_KINDS=['rest','rod','vspring_hanger','vspring_support','constant_hanger','constant_support','anchor','nozzle','hx'];
+function spanSupportCandidates(c,r){
+  const done=c._spanKeys||(c._spanKeys=new Set()); const lim=(r.summary&&r.summary.sagLimit)||2.54;
+  const list=(r.spans||[]).filter(x=>x.sag>lim||x.over).sort((p,q)=>(q.over?1:0)-(p.over?1:0)||(q.sag-p.sag)||(q.L-p.L));
+  const NR=id=>(r.nodeRes||[]).find(z=>z.id===id); const mvOf=nr=>Math.abs(([nr.d.x,nr.d.y,nr.d.z][upIdx()]||0)*1000);
+  const pickAt=nr=>({nr,mv:mvOf(nr),kind:mvOf(nr)<3?'rest':'spring'});
+  const eqPicks=(x,n)=>{ const picks=[]; const used=new Set();
+    for(let i=1;i<=n;i++){ const tgt=x.L*i/(n+1); let bi=-1,bd=Infinity; x.innerL.forEach((Li,j)=>{ const d=Math.abs(Li-tgt); if(d<bd&&!used.has(j)){bd=d;bi=j;} });
+      if(bi>=0){ used.add(bi); const nr=NR(x.inner[bi]); if(nr) picks.push(pickAt(nr)); } } return picks; };
+  const out=[]; for(const x of list){ const key=x.a+'-'+(x.b==null?'end':x.b); if(!(x.inner&&x.inner.length)) continue;
+    // ② 등간격 재배치 — 간격 초과면 n=ceil(Lh/권장)−1, 처짐만 초과면 중앙 1개소 / 3등분 2개소
+    const ns=(x.over&&x.allow>0)?[Math.max(1,Math.ceil((x.Lh||x.L)/1000/x.allow)-1)]:[1,2];
+    for(const n of ns){ if(done.has(key+':eq'+n)) continue; const picks=eqPicks(x,n); if(picks.length) out.push({key:key+':eq'+n,span:x,picks,eq:true,n}); }
+    if(!done.has(key+':sag')){   // ① 처짐 최대점
+      let nr=NR(x.sagNode); if(!nr) nr=NR(x.inner[Math.floor(x.inner.length/2)]);
+      if(nr){ const p=pickAt(nr); out.push({key:key+':sag',span:x,picks:[p],eq:false}); if(p.kind==='rest') out.push({key:key+':sag',span:x,picks:[{...p,kind:'spring'}],eq:false,forceSpring:true}); } }
+    if(out.length>=8) break; }
+  return out;
+}
+/* 좌표 P 를 포함하는 현재 요소를 찾아 분할(이미 절점이면 그 절점). 반환 절점 id 또는 null */
+function splitElemAt(c,P){
+  const tol=1e-6; const hit=c.nodes.find(n=>Math.hypot(n.x-P[0],n.y-P[1],n.z-P[2])<1e-4); if(hit) return hit.id;
+  for(const e of c.elems){ const A=c.nodes.find(z=>z.id===e.from),B=c.nodes.find(z=>z.id===e.to); if(!A||!B) continue;
+    const ab=[B.x-A.x,B.y-A.y,B.z-A.z], ap=[P[0]-A.x,P[1]-A.y,P[2]-A.z]; const L2=ab[0]*ab[0]+ab[1]*ab[1]+ab[2]*ab[2]; if(!(L2>0)) continue;
+    const t=(ab[0]*ap[0]+ab[1]*ap[1]+ab[2]*ap[2])/L2; if(t<=1e-4||t>=1-1e-4) continue;
+    const Q=[A.x+ab[0]*t-P[0],A.y+ab[1]*t-P[1],A.z+ab[2]*t-P[2]]; if(Math.hypot(Q[0],Q[1],Q[2])>1e-4) continue;
+    const nid=c.nextId; c.nextId+=10; c.nodes.push({id:nid,x:P[0],y:P[1],z:P[2],att:[]});
+    const sp=e.spec?{...e.spec}:undefined, sg=e.segId||0; c.elems=c.elems.filter(z=>z!==e);
+    c.elems.push({from:A.id,to:nid,segId:sg,spec:sp?{...sp}:undefined},{from:nid,to:B.id,segId:sg,spec:sp?{...sp}:undefined}); (c._midKeys||(c._midKeys=new Set())).add(e.from+'-'+e.to);
+    return nid; }
+  return null;
+}
+function fixSpanSupport(c,k){
+  const x=k.span; (c._spanKeys||(c._spanKeys=new Set())).add(k.key); const added=[];
+  for(const p of k.picks){ const nr=p.nr; let nid=null;
+    if(!nr._gen){ nid=nr.id; } else { const P=(()=>{ const [a,b,kk,ns]=nr._parent||[]; const A=c.nodes.find(z=>z.id===a),B=c.nodes.find(z=>z.id===b); if(!A||!B) return null; const t=kk/ns; return [A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,A.z+(B.z-A.z)*t]; })(); if(P) nid=splitElemAt(c,P); }
+    if(nid==null) continue; const nd=c.nodes.find(z=>z.id===nid); if(!nd) continue; nd.att=nd.att||[];
+    if(nd.att.some(a=>WEIGHT_KINDS.includes(a.kind))) continue;
+    nd.att.push(p.kind==='rest'?{kind:'rest'}:{kind:'vspring_hanger',form:'single'});
+    c.changes.push({type:'spansup',node:nid,span:[x.a,x.b],kind:p.kind,sag:x.sag,L:x.L,over:!!x.over,mv:p.mv,eq:!!k.eq}); c.changedNodes.add(nid); added.push(`N${nid} ${p.kind==='rest'?'리지드':'가변 스프링'}(열이동 ${p.mv.toFixed(1)} mm)`); }
+  if(!added.length) return false;
+  c.log.push(`${x.over?'지지 간격 초과(W310)':'자중 처짐 초과(W313)'}: 경간 N${x.a}–N${x.b==null?'자유단':x.b} (${(x.L/1000).toFixed(1)} m${x.allow?', 권장 '+x.allow.toFixed(1)+' m':''}, 처짐 ${x.sag.toFixed(1)} mm) — ${k.eq?`권장 경간 이내로 등간격 지지 ${added.length}개소 추가`:'처짐 최대점에 지지 추가'}: ${added.join(', ')}`);
+  return true;
+}
+/* v27.5-AF3-3: 리프트오프(W314) 리지드 → 가변 스프링 */
+function fixLiftoffToSpring(c,r){
+  const ids=(r.logs||[]).filter(l=>l.code==='W314').map(l=>+String(l.loc||'').replace('N','')).filter(v=>v>0); let n=0;
+  for(const id of ids){ const nd=c.nodes.find(x=>x.id===id); if(!nd) continue; const a=(nd.att||[]).find(x=>x.kind==='rest'||x.kind==='rod'||(x.kind==='strut'&&(!x.dir||x.dir==='V'))); if(!a) continue;
+    const was=a.kind; a.kind='vspring_hanger'; delete a.dir; a.form=a.form||'single'; n++; c.changes.push({type:'rest2spring',node:id,from:was,liftoff:true}); c.changedNodes.add(id); }
+  if(n) c.log.push(`운전 반력 반전(W314): 리지드 ${n}개 → 가변 스프링 행어 (열이동 허용)`); return n>0;
 }
 /* v26-C3: 경간 내부 생성 절점(_gen, _parent=[from,to,k,nsub])은 가까운 쪽 실제 절점으로 대체 */
 function genToParent(nr){ if(!nr||!nr._gen||!nr._parent) return nr?nr.id:null; const [a,b,k,n]=nr._parent; return (k<=n/2)?a:b; }
@@ -5895,11 +6011,14 @@ function midSpanCandidates(c,r,which,n){
   cand.sort((p,q)=>(q.near-p.near)||(q.L-p.L));
   return cand.slice(0,n).map(x=>x.key);
 }
-function fixMidSupport(c,k,withSnub){
+function fixMidSupport(c,k,withSnub,r,alt){
   const e=c.elems.find(x=>(x.from+'-'+x.to)===k); if(!e) return false;
   const a=c.nodes.find(x=>x.id===e.from),b=c.nodes.find(x=>x.id===e.to); if(!a||!b) return false;
   const id=c.nextId; c.nextId+=10;
-  const att=[{kind:'rest'}]; if(withSnub) att.push({kind:'snubber',form:'single',dir:'lateral'});
+  /* v27.5-AF3-4: 중점의 열 수직이동(양단 평균) ≥ 3 mm 면 리지드 대신 가변 스프링 (alt=true 면 반대 형식도 후보로 — 목표 함수가 고름) */
+  const dv=nid=>{ const nr=r&&(r.nodeRes||[]).find(z=>z.id===nid); return nr?([nr.d.x,nr.d.y,nr.d.z][upIdx()]||0)*1000:0; }; const mv=Math.abs((dv(a.id)+dv(b.id))/2);
+  const useRest=alt?!(mv<3):(mv<3);
+  const att=[useRest?{kind:'rest'}:{kind:'vspring_hanger',form:'single'}]; if(withSnub) att.push({kind:'snubber',form:'single',dir:'lateral'});
   c.nodes.push({id,x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2,att});
   const sp=e.spec?{...e.spec}:undefined, sg=e.segId||0;
   c.elems=c.elems.filter(x=>x!==e); c.elems.push({from:a.id,to:id,segId:sg,spec:sp?{...sp}:undefined},{from:id,to:b.id,segId:sg,spec:sp?{...sp}:undefined});
@@ -6045,9 +6164,23 @@ function shrinkLoopTo(c,k,H){
   [n2,n3].forEach(n=>{ n.x-=lp.up[0]*dH; n.y-=lp.up[1]*dH; n.z-=lp.up[2]*dH; c.changedNodes.add(n.id); });
   lp.H=H; const ch=c.changes.find(x=>x.type==='loop'&&x.nodes[0]===lp.ids[0]); if(ch) ch.H=H; return true;
 }
+/* v27.5-AF3-2: 탐색 목표 계층 — 2: 응력 불합격(응력비 최소화) > 1: 지지 설계 요건(W310/W311/W313/W314 수 최소화) > 0: 완료. 같은 계층이면 침습도 벌점 */
+function fixLvl(S){ return (S.fail>0)?2:(((S.supReq||0)>0)?1:0); }
+function fixKey(S){ return fixLvl(S)===2?S.maxRatio:(S.supReq||0); }
+function fixSupScore(S){ return (S.supScore!=null)?S.supScore:(S.supReq||0); }
+function fixImproves(res,S,name){ const l=fixLvl(res.r.summary), l0=fixLvl(S); if(l<l0) return true; if(l>l0) return false;
+  if(l===2) return res.ratio<S.maxRatio-1e-6;
+  if(l===1){ const q=fixSupScore(res.r.summary), q0=fixSupScore(S); if(q<q0-1e-6) return true;
+    /* 리프트오프 연쇄: 리지드 하나를 스프링화하면 옆 리지드가 떠오르는 경우 점수가 같아도 응력비가 안 오르면 진행(각 리지드는 1회만 변환되므로 유한) */
+    return (name==='liftoff2spring'&&q<=q0+1e-6&&res.ratio<=S.maxRatio+1e-6); }
+  return false; }
+function fixPrefer(a,b){ const la=fixLvl(a.r.summary), lb=fixLvl(b.r.summary); if(la!==lb) return la<lb;
+  if(la===1){ const sa=a.r.summary.supReq||0, sb=b.r.summary.supReq||0; if(sa!==sb) return sa<sb; const qa=fixSupScore(a.r.summary), qb=fixSupScore(b.r.summary); if(Math.abs(qa-qb)>1e-6) return qa<qb; if(Math.abs(a.pen-b.pen)>1e-9) return a.pen<b.pen; return a.ratio<b.ratio; }
+  return a.score<b.score; }
+function fixBetterBest(S,B){ const l=fixLvl(S), lb=fixLvl(B); if(l!==lb) return l<lb; return l===2?S.maxRatio<B.maxRatio-1e-9:(l===1?fixSupScore(S)<fixSupScore(B)-1e-6:false); }
 /* v27.4-AF2-1: 침습도 벌점 — 같은 응력비면 지지 변경 < 중간지지 < 구속 완화 < 루프 */
 function fixPenalty(name,res){
-  const t={support:0,guide:0.01,snubber:0.02,loopsnub:0.01,loopshrink:0,rest2spring:0.01,midsup:0.02,'midsup+snub':0.03,relaxguide:0.02,relax:0.03,loopgrow:0.04}[name];
+  const t={support:0,guide:0.01,snubber:0.02,loopsnub:0.01,loopshrink:0,rest2spring:0.01,midsup:0.02,'midsup:alt':0.025,'midsup+snub':0.03,relaxguide:0.02,relax:0.03,loopgrow:0.04,spansup:0,'spansup:spring':0.005,liftoff2spring:0.01}[name];
   if(t!=null) return t;
   if(name.startsWith('loop')){ const lp=(res&&res.c&&res.c._loopList||[]).slice(-1)[0]; return 0.08+0.01*(lp?lp.H:6); }
   return 0.02;
@@ -6056,8 +6189,12 @@ function fixPenalty(name,res){
 function actionsFor(c,r){
   const S=r.summary, codes=new Set((r.solutions||[]).map(s=>s.code)); const acts=[];
   const add=(name,fn)=>acts.push({name,fn});
-  if(S.maxSusR>1.0||codes.has('W301')||codes.has('W310')){ add('support',t=>fixSupports(t,r)); midSpanCandidates(c,r,'sus',2).forEach(k=>add('midsup',t=>fixMidSupport(t,k,false))); }
-  if(S.maxOccR>1.0||codes.has('W303')){ add('guide',t=>fixGuide(t,r)); add('snubber',t=>fixSnubbers(t,r)); midSpanCandidates(c,r,'occ',2).forEach(k=>add('midsup+snub',t=>fixMidSupport(t,k,true)));   /* v27.4-AF2-6: 가이드 먼저 */
+  /* v27.5-AF3-3: 지지 설계 요건 — 처짐/간격 초과 경간 지지 추가, 리프트오프 스프링화 (응력 적합 후에도 계속 탐색) */
+  /* 간격·처짐 지지는 응력이 적합해진 뒤(또는 지속 불합격일 때)에만 — 열팽창 불합격 단계에서 리지드를 여러 개 넣으면 구속이 늘어 루프 해법을 막음 */
+  if((codes.has('W313')||codes.has('W310'))&&(S.fail===0||S.maxSusR>1.0)) spanSupportCandidates(c,r).forEach(k=>add(k.picks.every(p=>p.kind==='rest')?'spansup':'spansup:spring',t=>fixSpanSupport(t,k)));
+  if(codes.has('W314')) add('liftoff2spring',t=>fixLiftoffToSpring(t,r));
+  if(S.maxSusR>1.0||codes.has('W301')||codes.has('W310')){ add('support',t=>fixSupports(t,r)); midSpanCandidates(c,r,'sus',2).forEach(k=>{ add('midsup',t=>fixMidSupport(t,k,false,r)); add('midsup:alt',t=>fixMidSupport(t,k,false,r,true)); }); }
+  if(S.maxOccR>1.0||codes.has('W303')){ add('guide',t=>fixGuide(t,r)); add('snubber',t=>fixSnubbers(t,r)); midSpanCandidates(c,r,'occ',2).forEach(k=>add('midsup+snub',t=>fixMidSupport(t,k,true,r)));   /* v27.4-AF2-6: 가이드 먼저 */
     (c._loopList||[]).forEach((lp,k)=>{ add('loopsnub',t=>fixLoopSnubbers(t,k)); add('loopshrink',t=>fixShrinkLoop(t,k)); }); }   /* v27.1-AF-13 */
   if(S.maxExpR>1.0||codes.has('W302')){
     add('rest2spring',t=>fixRestToSpring(t,r)); add('relaxguide',t=>fixRelaxGuide(t,r)); add('relax',t=>fixRelaxAnchor(t,r));   /* v27.4-AF2-2: 지지측 해법 먼저 */
@@ -6067,7 +6204,7 @@ function actionsFor(c,r){
 }
 async function autoFix(){
   if(!state.result){ toast('먼저 해석을 실행하세요',false); return; }
-  if(!state.result.summary || state.result.summary.fail===0){ toast('이미 적합(OK)한 모델입니다',true); return; }
+  if(!state.result.summary || (state.result.summary.fail===0&&!(state.result.summary.supReq>0))){ toast('이미 적합(OK)한 모델입니다 — 응력비 ≤ 1 · 지지 설계 요건 충족',true); return; }   /* v27.5-AF3-2 */
   if(state._fixBusy) return; state._fixBusy=true;
   const yieldUI=()=>new Promise(res=>setTimeout(res,0));
   try{
@@ -6077,11 +6214,14 @@ async function autoFix(){
   let best={ snap:snapCand(c), ratio:startRatio, summary:s0 };
   const T0=performance.now(), BUDGET=60000; const trace=[]; window.PSA_FIX_TRACE=trace;   /* v27.1-AF-12 */
   /* v27.1-AF-7/11: 후보 행동을 각각 시험 해석해 가장 낮은 최대응력비만 채택(최선 우선). 개선 없으면 중단 */
-  const trial=(cc,act)=>{ const t=restoreCand(snapCand(cc)); if(!act(t)) return null; const rr=runCand(t); return (rr&&rr.summary)?{c:t,r:rr,ratio:rr.summary.maxRatio}:null; };
-  for(let pass=0; pass<16; pass++){
+  const trial=(cc,act)=>{ const t=restoreCand(snapCand(cc)); if(!act(t)) return null; let rr=runCand(t); if(!rr||!rr.summary) return null;
+    if(rr.logs.some(l=>l.code==='W311')&&fixSpringToConstant(t,rr)){ const r3=runCand(t); if(r3&&r3.summary) rr=r3; }   /* v27.5-AF3-4: 같은 시험 안에서 변동률 후처리 */
+    return {c:t,r:rr,ratio:rr.summary.maxRatio}; };
+  const stack=[]; let backtracks=0;   /* v27.5-AF3-6: 막다른 길 되돌리기용 차선 후보 스택 */
+  for(let pass=0; pass<20; pass++){
     r=runCand(c); if(!r||!r.summary){ break; }
-    if(r.summary.maxRatio<best.ratio-1e-9){ best={ snap:snapCand(c), ratio:r.summary.maxRatio, summary:r.summary }; }
-    if(r.summary.fail===0) break;
+    if(fixBetterBest(r.summary,best.summary)){ best={ snap:snapCand(c), ratio:r.summary.maxRatio, summary:r.summary }; }   /* v27.5-AF3-2 */
+    if(fixLvl(r.summary)===0) break;
     if(performance.now()-T0>BUDGET){ c.log.push('시간 예산(60 s) 도달 — 탐색 중단'); break; }
     toast(`자동 개선 탐색 중… 패스 ${pass+1} · 현재 최대비 ${r.summary.maxRatio.toFixed(2)}`,true); await yieldUI();
     const codes=new Set((r.solutions||[]).map(s=>s.code));
@@ -6089,12 +6229,11 @@ async function autoFix(){
     if(codes.has('E402')||(r.summary.maxHoopR||0)>1.0) changed=fixThicken(c,r)||changed;
     if(codes.has('W311')) changed=fixSpringToConstant(c,r)||changed;
     if(changed) continue;
-    const acts=actionsFor(c,r); let bt=null; const tr={pass,cur:+r.summary.maxRatio.toFixed(3),trials:[]};   /* v27.1-AF-12: 탐색 추적(콘솔 PSA_FIX_TRACE) */
+    const acts=actionsFor(c,r); let bt=null; const cands=[]; const tr={pass,cur:+r.summary.maxRatio.toFixed(3),trials:[]};   /* v27.1-AF-12: 탐색 추적(콘솔 PSA_FIX_TRACE) */
     /* v27.4-AF2-1: 개선되는 행동 중 (응력비 + 침습도 벌점) 최소를 채택 — 통과(≤1)하는 행동이 있으면 그중 벌점 최소 */
     for(const act of acts){ const res=trial(c,act.fn); if(res){ res.pen=fixPenalty(act.name,res); res.score=res.ratio+res.pen; }
       tr.trials.push({name:act.name,ratio:res?+res.ratio.toFixed(3):null,score:res?+res.score.toFixed(3):null});
-      if(res&&res.ratio<r.summary.maxRatio-1e-6){ const okR=res.r.summary.fail===0, okB=bt&&bt.r.summary.fail===0;
-        if(!bt||(okR&&!okB)||(okR===okB&&res.score<bt.score)) bt={...res,name:act.name}; }
+      if(res&&fixImproves(res,r.summary,act.name)){ const cnd={...res,name:act.name}; cands.push(cnd); if(!bt||fixPrefer(res,bt)) bt=cnd; }   /* v27.5-AF3-2 */
       await yieldUI(); if(performance.now()-T0>BUDGET) break; }
     /* v27.4-AF2-7: 단독으로 개선되는 행동이 없으면 2단 조합 — 루프 + (가이드 제거 | 리지드→스프링 | 앵커 완화). 루프 옆 가이드가 루프의 변형을 막아 단독 루프가 오히려 악화되는 경우(라이저 등) */
     if(!bt){ for(const act of acts){ if(!act.name.startsWith('loop:')) continue; if(performance.now()-T0>BUDGET) break;
@@ -6103,21 +6242,24 @@ async function autoFix(){
           const t2=restoreCand(snapCand(t1)); if(!f2(t2,r1)) continue; const r2=runCand(t2); if(!r2||!r2.summary) continue;
           const res={c:t2,r:r2,ratio:r2.summary.maxRatio}; res.pen=fixPenalty(act.name,{c:t1})+fixPenalty(nm2,res); res.score=res.ratio+res.pen;
           tr.trials.push({name:act.name+'+'+nm2,ratio:+res.ratio.toFixed(3),score:+res.score.toFixed(3)});
-          if(res.ratio<r.summary.maxRatio-1e-6){ const okR=r2.summary.fail===0, okB=bt&&bt.r.summary.fail===0; if(!bt||(okR&&!okB)||(okR===okB&&res.score<bt.score)) bt={...res,name:act.name+'+'+nm2}; }
+          if(fixImproves(res,r.summary,act.name+'+'+nm2)){ const cnd={...res,name:act.name+'+'+nm2}; cands.push(cnd); if(!bt||fixPrefer(res,bt)) bt=cnd; }   /* v27.5-AF3-2 */
           await yieldUI(); } } }
     tr.pick=bt?bt.name:null; trace.push(tr);
-    if(bt){ c=bt.c; continue; }
+    if(bt){ stack.push({alts:cands.filter(x=>x.c!==bt.c).sort((a,b)=>fixPrefer(a,b)?-1:1).slice(0,2)}); c=bt.c; continue; }
+    /* v27.5-AF3-6: 개선 행동이 없는 막다른 길 — 응력/지지 요건이 남아 있으면 이전 패스의 차선 후보로 되돌아가 다시 탐색(최대 3회, 전체 최선은 best 에 유지) */
+    if(fixLvl(r.summary)>0&&backtracks<3){ let alt=null; while(stack.length&&!alt){ const top=stack[stack.length-1]; if(top.alts.length) alt=top.alts.shift(); else stack.pop(); }
+      if(alt){ backtracks++; trace.push({backtrack:alt.name,ratio:+alt.ratio.toFixed(3)}); c=alt.c; continue; } }
     break;   // 개선되는 행동이 없음
   }
   /* v27.4-AF2-4: 통과 상태면 삽입 루프를 다듬음 — H×0.85 반복, 통과를 유지하는 최소 H */
-  if(best.summary&&best.summary.fail===0&&(best.snap._loopList||[]).length){
+  if(best.summary&&fixLvl(best.summary)===0&&(best.snap._loopList||[]).length){   /* v27.5: 지지 요건까지 충족한 상태에서만 다듬기 */
     let cc=restoreCand(best.snap); let rr=runCand(cc);
     for(let k=0;k<(cc._loopList||[]).length;k++){ for(let it=0;it<6;it++){
       if(performance.now()-T0>BUDGET) break;
       const H=cc._loopList[k].H*0.85; if(H<2) break;
       const t=restoreCand(snapCand(cc)); if(!shrinkLoopTo(t,k,H)) break; const r2=runCand(t);
-      if(r2&&r2.summary&&r2.summary.fail===0){ cc=t; rr=r2; trace.push({trim:k,H:+H.toFixed(2),ratio:+r2.summary.maxRatio.toFixed(3)}); } else break; } }
-    if(rr&&rr.summary&&rr.summary.fail===0){ (cc._loopList||[]).forEach(lp=>{ if(lp.H<(best.snap._loopList.find(x=>x.ids[0]===lp.ids[0])||{}).H-1e-9) cc.log.push(`루프 N${lp.ids[0]}~N${lp.ids[3]} 높이 ${lp.H.toFixed(1)} m 로 축소(통과 유지 최소)`); });
+      if(r2&&r2.summary&&fixLvl(r2.summary)===0){ cc=t; rr=r2; trace.push({trim:k,H:+H.toFixed(2),ratio:+r2.summary.maxRatio.toFixed(3)}); } else break; } }
+    if(rr&&rr.summary&&fixLvl(rr.summary)===0){ (cc._loopList||[]).forEach(lp=>{ if(lp.H<(best.snap._loopList.find(x=>x.ids[0]===lp.ids[0])||{}).H-1e-9) cc.log.push(`루프 N${lp.ids[0]}~N${lp.ids[3]} 높이 ${lp.H.toFixed(1)} m 로 축소(통과 유지 최소)`); });
       best={ snap:snapCand(cc), ratio:rr.summary.maxRatio, summary:rr.summary }; }
   }
   const bs=best.summary;
@@ -6125,6 +6267,7 @@ async function autoFix(){
     log:best.snap.log, changes:best.snap.changes, highlight:new Set(best.snap.changedNodes),
     startRatio, endRatio:best.ratio,
     startBreak, endBreak:{sus:bs.maxSusR,exp:bs.maxExpR,occ:bs.maxOccR,fail:bs.fail},
+    startSup:{n:s0.supReq||0,codes:s0.supReqCodes||[],sag:s0.maxSag,span:s0.maxSpanL,allow:s0.spanAllowM}, endSup:{n:bs.supReq||0,codes:bs.supReqCodes||[],sag:bs.maxSag,span:bs.maxSpanL,allow:bs.spanAllowM},   /* v27.5-AF3-5 */
     addedNodes:best.snap.nodes.length-state.nodes.length, elapsed:Math.round(performance.now()-T0), trace };
   renderFixPanel();
   startFixPreview();   // show improved model in 3D with changes highlighted
@@ -6149,14 +6292,14 @@ function endFixPreview(keep){
 }
 function renderFixPanel(){
   const f=state._fix; if(!f)return; const pn=$('#fixPanel'); if(!pn)return;
-  const ok=f.endRatio<=1.0;
+  const okS=f.endRatio<=1.0, okQ=!(f.endSup&&f.endSup.n>0), ok=okS&&okQ;   /* v27.5-AF3-5: 적합 = 응력비 ≤ 1 AND 지지 설계 요건 0 */
   const bar=(label,a,b,limit)=>{ const pa=Math.min(a/1.5,1)*100, pb=Math.min(b/1.5,1)*100;
     const ca=a>1?'#ff5a5f':'#33d399', cb=b>1?'#ff8b4a':'#33d399';
     return `<div class="cmprow"><span class="cl">${label}</span>
       <div class="cbars"><div class="cbar"><i style="width:${pa}%;background:${ca}"></i><b>${a.toFixed(2)}</b></div>
       <div class="cbar"><i style="width:${pb}%;background:${cb}"></i><b>${b.toFixed(2)}</b></div></div></div>`; };
   // group changes
-  const g={loop:[],support:[],snubber:[],spring2const:[],thicken:[],relax:[],loopgrow:[],midsup:[],guide:[],rest2spring:[],relaxguide:[]};   /* v27.1-AF / v27.4 */
+  const g={loop:[],support:[],snubber:[],spring2const:[],thicken:[],relax:[],loopgrow:[],midsup:[],guide:[],rest2spring:[],relaxguide:[],spansup:[],springrate:[]};   /* v27.1-AF / v27.4 / v27.5 */
   (f.changes||[]).forEach(ch=>{ if(g[ch.type]) g[ch.type].push(ch); });
   const chip=(c,t)=>`<span class="chchip" style="background:${c}1a;color:${c};border-color:${c}55">${t}</span>`;
   let chHtml='';
@@ -6166,7 +6309,10 @@ function renderFixPanel(){
   if(g.support.length){ chHtml+=`<div class="chrow">${chip('#39bdf8','지지 추가')} 스프링 행어 ${g.support.length}개 → ${g.support.map(c=>'N'+c.node).join(', ')}</div>`; }
   if(g.snubber.length){ const byn={}; g.snubber.forEach(c=>{byn[c.node]=byn[c.node]||[];byn[c.node].push(c.dir==='lateral'?'횡':'축');});
     chHtml+=`<div class="chrow">${chip('#f5a623','지진 보강')} 스너버 ${g.snubber.length}개 → ${Object.keys(byn).map(n=>'N'+n+'('+byn[n].join('/')+')').join(', ')}</div>`; }
-  if(g.spring2const.length){ chHtml+=`<div class="chrow">${chip('#c89bf5','행어 변경')} 변동과다 스프링 ${g.spring2const.length}개 → 콘스턴트 (${g.spring2const.map(c=>'N'+c.node).join(', ')})</div>`; }
+  if(g.spansup.length){ const bySpan={}; g.spansup.forEach(c=>{ const k='N'+c.span[0]+'–N'+(c.span[1]==null?'자유단':c.span[1]); (bySpan[k]=bySpan[k]||{c,list:[]}).list.push(c); });
+    chHtml+=`<div class="chrow">${chip('#39bdf8','지지 추가')} ${Object.entries(bySpan).map(([k,v])=>`경간 ${k} (${((v.c.L||0)/1000).toFixed(1)} m, 처짐 ${(v.c.sag||0).toFixed(1)} mm)${v.c.eq?' 등간격 재배치':''} → ${v.list.map(c=>'N'+c.node+' '+(c.kind==='rest'?'리지드':'가변 스프링')+'(열이동 '+(c.mv||0).toFixed(1)+' mm)').join(', ')}`).join('; ')} — ${g.spansup.some(c=>c.over)?'Table 121.5 권장 경간(W310)·':''}처짐 2.5 mm(W313) 기준, 리지드는 열이동 < 3 mm 인 곳만</div>`; }   /* v27.5 */
+  if(g.springrate.length){ chHtml+=`<div class="chrow">${chip('#c89bf5','스프링율 선정')} ${g.springrate.map(c=>'N'+c.node+' → '+c.rate+' N/mm (변동 '+((c.variation||0)*100).toFixed(0)+'% → ≤25%)').join(', ')}</div>`; }   /* v27.5 */
+  if(g.spring2const.length){ chHtml+=`<div class="chrow">${chip('#c89bf5','행어 변경')} 변동과다 스프링 ${g.spring2const.length}개 → 콘스턴트 (${g.spring2const.map(c=>'N'+c.node+(c.movement!=null?'(열이동 '+c.movement.toFixed(1)+' mm)':'')).join(', ')}) — 스프링율 하향으로 25 % 불가</div>`; }
   if(g.thicken.length){ g.thicken.forEach(ch=>chHtml+=`<div class="chrow">${chip('#ff8b8f','두께 보강')} ${ch.label}: t ${ch.from}→${ch.to} mm${ch.need?` (요구 ${ch.need} mm${ch.sch&&ch.sch!=='-'?', 표준 스케줄':''})`:''}</div>`); }
   if(g.loopgrow.length){ const last={}; g.loopgrow.forEach(c=>{ last[c.nodes[0]]=c; }); chHtml+=`<div class="chrow">${chip('#9fd4b0','루프 확대')} ${Object.values(last).map(c=>'N'+c.nodes[0]+'~N'+c.nodes[3]+' → 높이 '+c.H.toFixed(1)+'m').join(', ')}</div>`; }   /* v27.1-AF-9 */
   if(g.midsup.length){ chHtml+=`<div class="chrow">${chip('#39bdf8','중간 지지')} ${g.midsup.map(c=>'N'+c.span[0]+'–N'+c.span[1]+' 중점 N'+c.node+(c.snub?'(리지드+스너버)':'(리지드)')).join(', ')}</div>`; }   /* v27.1-AF-11 */
@@ -6178,8 +6324,9 @@ function renderFixPanel(){
       <div class="fixhdr ${ok?'ok':'ng'}">
         <div>최대 응력비 <b>${f.startRatio.toFixed(2)}</b> → <b>${f.endRatio.toFixed(2)}</b>
           <span class="dn">(${(((f.startRatio-f.endRatio)/f.startRatio)*100).toFixed(0)}%↓)</span></div>
-        <div class="verdict">${ok?'✅ 적합(OK) 모델 생성':(f.endRatio<f.startRatio-1e-6?'개선됨 · 자동 탐색으로는 여기까지 — 남은 초과는 앵커 위치·루프 재배치 등 설계 변경 필요':'자동 개선 행동이 응력비를 낮추지 못함 — 설계 변경 필요')}</div>
+        <div class="verdict">${ok?'✅ 적합(OK) 모델 생성 — 응력비 ≤ 1 · 지지 설계 요건 충족':(okS?'응력은 적합 · 지지 설계 요건 미충족('+((f.endSup&&f.endSup.codes)||[]).join('·')+') — 지지 추가가 응력을 깨거나 후보가 없음, 수동 배치 필요':(f.endRatio<f.startRatio-1e-6?'개선됨 · 자동 탐색으로는 여기까지 — 남은 초과는 앵커 위치·루프 재배치 등 설계 변경 필요':'자동 개선 행동이 응력비를 낮추지 못함 — 설계 변경 필요'))}</div>
       </div>
+      <div class="cmpfoot" style="margin-top:4px">지지 설계 요건(간격 W310 · 변동률 W311 · 처짐 W313 · 리프트오프 W314): <b>${(f.startSup&&f.startSup.codes||[]).join('·')||'없음'}</b> → <b style="color:${okQ?'#33d399':'#f5a623'}">${(f.endSup&&f.endSup.codes||[]).join('·')||'없음'}</b>${(f.startSup&&f.startSup.sag!=null)?` · 최대 자중 처짐 ${f.startSup.sag.toFixed(1)} → ${(f.endSup.sag||0).toFixed(1)} mm (기준 2.54)`:''}${(f.startSup&&f.startSup.span!=null)?` · 최대 경간 ${f.startSup.span.toFixed(1)} → ${(f.endSup.span||0).toFixed(1)} m (권장 ${(f.endSup.allow||f.startSup.allow||0).toFixed(1)})`:''}</div>
       <h5>판정별 응력비 (개선 전 → 후)</h5>
       <div class="cmphead"><span class="cl"></span><div class="cbars"><span>전</span><span>후</span></div></div>
       ${bar('지속',f.startBreak.sus,f.endBreak.sus)}
@@ -6192,7 +6339,7 @@ function renderFixPanel(){
         <button id="fixApply" class="aff">이 개선안 적용</button>
         <button id="fixRevert">되돌리기</button>
       </div>
-      <div class="auto">현재 3D 화면은 개선안 <b style="color:#33d399">미리보기</b>입니다(변경부 녹색 강조). 루프 높이·폭은 m 단위 — 유도외팔보 식으로 추정한 뒤 통과를 유지하는 최소 크기까지 줄인 값입니다. 지지장치 변경(스프링화·가이드 제거·앵커 완화)이 루프보다 먼저 시도됩니다. ‘적용’ 시 확정되며, ‘되돌리기’ 또는 ✕로 원래 모델로 복귀합니다. 적용 후 [해석 실행]으로 재확인하세요.</div>
+      <div class="auto">현재 3D 화면은 개선안 <b style="color:#33d399">미리보기</b>입니다(변경부 녹색 강조). 루프 높이·폭은 m 단위 — 유도외팔보 식으로 추정한 뒤 통과를 유지하는 최소 크기까지 줄인 값입니다. 지지장치 변경(스프링화·가이드 제거·앵커 완화)이 루프보다 먼저 시도됩니다. 응력이 적합해진 뒤에도 지지 설계 요건(Table 121.5 간격 · 처짐 2.5 mm · 변동률 25 % · 리프트오프)이 남으면 지지 추가·행어 선정을 계속합니다(리지드는 열 수직이동 < 3 mm 인 곳만, 스프링율은 변동률 ≤ 25 % 가 되게 카탈로그 단계로 선정, 불가 시 콘스턴트). ‘적용’ 시 확정되며, ‘되돌리기’ 또는 ✕로 원래 모델로 복귀합니다. 적용 후 [해석 실행]으로 재확인하세요.</div>
     </div>`;
   pn.classList.add('show');
   $('#fixClose').onclick=$('#fixRevert').onclick=()=>{ pn.classList.remove('show'); endFixPreview(false); };
@@ -7270,7 +7417,9 @@ function makeReport(){
   <h3>6.9 지지 간격 검토 (Table 121.5)</h3>
   <table><tr><th>항목</th><th>적용 기준</th><th>결과</th></tr>
    <tr><td>지지 간격 (Span)</td><td>B31.1 Table 121.5 권장 최대 경간 (표준중량관·보온·수충전${inp.Tdesign>400?'; 설계온도 >400℃ → 참고용(W312)':''})</td><td>${logs.find(l=>l.code==='W310')?'<b style="color:#c0392b">초과 — 중간지지 추가 권장</b>':(logs.find(l=>l.code==='I040')?'만족':'해당 로그 없음')}${spanLog.length?'<br><span class="note">'+spanLog.map(l=>esc(l.msg)+(l.loc?' @'+esc(l.loc):'')).join('<br>')+'</span>':''}</td></tr>
-   <tr><td>지지물 형식</td><td>열이동 유무에 따라 리지드/베리어블/콘스턴트 선정</td><td>${(r.hangers&&r.hangers.length)?'§6.7 선정 의견 참조':'행어 없음'}</td></tr>
+   <tr><td>자중 처짐 (Sag)</td><td>경간별 지속 케이스 처짐(지지점 현 기준) ≤ 2.5 mm (0.1 in) — Table 121.5 권장 경간의 산정 기준</td><td>${logs.find(l=>l.code==='W313')?'<b style="color:#c0392b">초과 — 처짐 최대점 부근 중간지지 추가 권장</b>':(logs.find(l=>l.code==='I041')?'만족':'경간 없음')}${(s.maxSag!=null)?'<br><span class="note">최대 '+num(s.maxSag,1)+' mm @'+nlId(s.maxSagNode)+(logs.find(l=>l.code==='W313'||l.code==='I041')?' — '+esc(logs.find(l=>l.code==='W313'||l.code==='I041').msg):'')+'</span>':''}</td></tr>
+   <tr><td>리지드 지지 운전 반력</td><td>자중 반력과 운전(자중+열) 반력 부호 동일 (리프트오프/로드 압축 없음)</td><td>${logs.some(l=>l.code==='W314')?'<b style="color:#c0392b">반전 — '+logs.filter(l=>l.code==='W314').map(l=>esc(l.loc||'')).join(', ')+' 스프링/콘스턴트 변경 검토</b>':'이상 없음'}</td></tr>
+   <tr><td>지지물 형식</td><td>열이동 유무에 따라 리지드/베리어블/콘스턴트 선정 — 변동률 ≤ 25 % 가변 스프링, 초과 시 콘스턴트 (121.7.3)</td><td>${(r.hangers&&r.hangers.length)?'§6.7 선정 의견 참조':'행어 없음'}</td></tr>
    <tr><td>일시하중 구속</td><td>지진·수격 등은 스너버/댐퍼로 구속(열이동 비구속)</td><td>${(r.reactionsOcc&&r.reactionsOcc.length)?'§6.6.2 참조':'—'}</td></tr>
    <tr><td>노즐 하중</td><td>연결 기기 허용하중 이내</td><td>§6.6 반력·모멘트와 기기 허용치 비교 검토 필요</td></tr>
   </table>
