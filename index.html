@@ -449,7 +449,7 @@ input[readonly]{opacity:.6;cursor:not-allowed}
 </div>
 <div class="top">
   <div class="brand">
-    <b>PSA</b><span class="v" title="v27 — 분기(Tee) 방향·각도·세그먼트 분리(AutoPIPE/CAESAR 관례): B1 분기=새 세그먼트(segMeta), B2 방향 패드+래터럴 각도→Δ, B3 엔진 티 기하각·W350~W354, B4 NTL 세그먼트 문자/TEE DIR·ANGLE·GEOM, B5 보고서 세그먼트 구성표 · v26.1 — v26 + AutoPIPE 25 실측 비교(SA7) 반영: AP-01 NTL 부식여유 내보내기/임포트, AP-02 절점 보고값 카테고리별 최대, AP-03 AutoPIPE 다방향 SRSS 응력식 옵션(AutoPIPE 기준 프리셋), AP-04 스프링율 120 N/mm 가정 표기 · v26: 엔진 보정 R2 그룹(E1~E17/I5)·S_A (1A)/(1B) 선택·후프응력 보고·지진 2축 포락·반력 6성분·B31.1-2022 재질표·NTL 임포트 보정·보고서 리비전 (v25: F8~F13)">B31.1 · v27.1</span><!-- v27.1-UI --><!-- v26-C1 / v26.1 / v27 -->
+    <b>PSA</b><span class="v" title="v27.2 — AutoPIPE NTL 보정 R4-N1~N5: N1 스프링 ×N = 단품강성×N 등가 1개, N2 SPRG/CONS U? 설계플래그 N/Y · SYMB H/C, N3 BEND RAD 실반경·3D/5D·MDPT, N4 벤드 절점 부착점 N/M/F(점명 5번째 문자), N5 밸브·플랜지·집중질량 WGT 카드 · v27.1 — Auto-Fix 탐색·패널 분할·수량 · v27 — 분기(Tee) 방향·각도·세그먼트 분리(AutoPIPE/CAESAR 관례): B1 분기=새 세그먼트(segMeta), B2 방향 패드+래터럴 각도→Δ, B3 엔진 티 기하각·W350~W354, B4 NTL 세그먼트 문자/TEE DIR·ANGLE·GEOM, B5 보고서 세그먼트 구성표 · v26.1 — v26 + AutoPIPE 25 실측 비교(SA7) 반영: AP-01 NTL 부식여유 내보내기/임포트, AP-02 절점 보고값 카테고리별 최대, AP-03 AutoPIPE 다방향 SRSS 응력식 옵션(AutoPIPE 기준 프리셋), AP-04 스프링율 120 N/mm 가정 표기 · v26: 엔진 보정 R2 그룹(E1~E17/I5)·S_A (1A)/(1B) 선택·후프응력 보고·지진 2축 포락·반력 6성분·B31.1-2022 재질표·NTL 임포트 보정·보고서 리비전 (v25: F8~F13)">B31.1 · v27.2</span><!-- v27.1-UI --><!-- v26-C1 / v26.1 / v27 -->
     <span class="sub">Power Piping Stress Analyzer</span>
   </div>
   <div class="spacer"></div>
@@ -841,6 +841,14 @@ input[readonly]{opacity:.6;cursor:not-allowed}
             <div class="fld" id="attDirFld" style="display:none"><span>방향</span>
               <select id="attDir"><option value="axial">축방향</option><option value="lateral">횡방향</option><option value="vertical">수직</option><option value="X">전역 X</option><option value="Y">전역 Y</option><option value="Z">전역 Z</option></select><!-- v23-F1 -->
             </div>
+          </div>
+          <!-- v27.2-N4: 벤드(TIP) 절점 부착점 — AutoPIPE NTL 점명 5번째 문자 N/M/F -->
+          <div class="row" id="attBendPtFld" style="display:none;margin-top:6px">
+            <label title="이 절점이 벤드(TIP)일 때 AutoPIPE 로 내보낼 부착 위치: N 입구 접점(기본) · M 곡관 중앙(50 %, BEND MDPT) · F 출구 접점. PSA 해석에서는 TIP 절점에 그대로 붙습니다">벤드 부착점</label>
+            <select id="attBendPt" style="flex:1">
+              <option value="auto">자동 (N 입구 접점)</option>
+              <option value="N">N — 입구 접점</option><option value="M">M — 곡관 중앙</option><option value="F">F — 출구 접점</option>
+            </select>
           </div>
           <!-- v22-D4: 배관축(axis) 수동 지정 — 벤드(코너) 절점의 guide/line_stop/snubber 구속축 모호성 해소 -->
           <div class="row" id="attAxisFld" style="display:none;margin-top:6px">
@@ -2772,8 +2780,13 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     const {nodes, byId, elems, specOf, up}=col;
     pipeIdentities(elems,specOf);                    // e._pid 부여(세그 분할 기준)
     const warns=scanWarnings(col,PSA);
-    const hangersByNode={};
-    if(result && result.hangers) result.hangers.forEach(h=>{ hangersByNode[h.node]=h; });
+    const hangersByNode={};                          /* v27.2-N1: 같은 절점 복수 행어 — 종류별 입력 순서로 매칭 */
+    if(result && result.hangers) result.hangers.forEach(h=>{ (hangersByNode[h.node]=hangersByNode[h.node]||[]).push(h); });
+    const nextHanger=(node,kind)=>{ const list=hangersByNode[node]||[]; const i=list.findIndex(h=>h.kind===kind); return i<0?null:list.splice(i,1)[0]; };
+    /* v27.2-N4: 벤드(TIP) 절점의 지지·중량 부착점 — AutoPIPE 점명 5번째 문자 N(입구 접점)/M(곡관 중앙)/F(출구 접점). 기본 N. */
+    const BEND_PT_EXEMPT=new Set(['bend','tee','reducer','force']);
+    const bendNodes=new Set(nodes.filter(n=>(n.att||[]).some(a=>a.kind==='bend')).map(n=>n.id));
+    const midNodes=new Set(nodes.filter(n=>bendNodes.has(n.id)&&(n.att||[]).some(a=>a.bendPoint==='M'&&!BEND_PT_EXEMPT.has(a.kind))).map(n=>n.id));
     const notes=[];                                  // README 라우팅 (v24-X1 유지)
     warns.forEach(w=>notes.push('[모델링 경고] '+w));
 
@@ -2831,7 +2844,7 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     /* ---------- TOOLEXT / 지지 카드 이미터 ---------- */
     const manual=[];                                 // README 수동입력 목록
     const text8=v=>(+v).toFixed(3);
-    function toolext(s){ c('***  TOOLEXT '+s); }
+    function toolext(s){ c('***  TOOLEXT '+s.replace(/^(\w+ )([A-Za-z]\w{0,3}) ([NFM])(?=\s|$)/,'$1$2$3')); }   /* v27.2-N4: 'A01 N' → 'A01N' */
     /* v26-I2 (R2-SA4 F2): GUID 카드 — 쌍1=(col31-38,41-48), 쌍2=(51-58,61-68), 쌍 순서 = 배관축의 순환. 자유 쌍 = 2540, 구속 쌍 = 갭(0=밀착·공란) */
     const pairSlots=[[38,48],[58,68]];
     const guidCard=(pn,ax,restrainedAxes,gap)=>{      // ax: 배관축 0|1|2, restrainedAxes: 전역축 배열, gap: mm(0=밀착)
@@ -2839,9 +2852,25 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
       for(let q=0;q<2;q++){ const free=!restrainedAxes.includes(pairAxes[q]); const v=free?2540:(gap>0?gap:null);
         if(v!=null){ parts.push(R(v,3,pairSlots[q][0])); parts.push(R(v,3,pairSlots[q][1])); } }
       c(parts); c([[0,CONT]]); c([[0,CONT],R(1000,2,58),R(0,3,68),R(0,3,78)]); };
-    function emitSupports(nid,pn,sp){
-      const n=byId[nid];
+    function emitSupports(nid,base,sp){
+      const n=byId[nid]; const legsN=col.legs[nid]||[];
+      const legIn=legsN.find(g=>g.end==='b'), legOut=legsN.find(g=>g.end==='a');   /* end:'b' = 이 절점으로 들어오는 요소, 'a' = 나가는 요소 */
+      const weights=new Map();                        /* v27.2-N5: 부착점별 집중중량 합산(kg) */
       (n.att||[]).forEach(a=>{
+        let pn=base, leg=null;
+        if(bendNodes.has(nid)&&!BEND_PT_EXEMPT.has(a.kind)){   /* v27.2-N4 */
+          const loc=(['N','M','F'].includes(a.bendPoint))?a.bendPoint:'N';
+          if(legIn&&legOut&&base.length<=4){
+            pn=base.padEnd(4,' ')+loc; leg=(loc==='F')?legOut:(loc==='N')?legIn:null;
+            if(loc==='M'&&['guide','strut','line_stop','snubber','damper','rod'].includes(a.kind)) manual.push(`${pn}(N${nid}) 곡관 중앙(M) 방향성 지지 — AutoPIPE 국부축과 PSA 전역축 대조 필요`);
+          } else manual.push(`${base}(N${nid}) 벤드 절점 지지/중량 — 입구·출구 다리가 모두 없어 접점(N/F) 지정 불가, TIP 점명으로 출력 [확인 필요]`);
+        }
+        const axis=leg?leg.u.map(Math.abs).indexOf(Math.max(...leg.u.map(Math.abs))):domAxis(nid);
+        const axSign=leg?(Math.sign(leg.u[axis])||1):domSign(nid);
+        if(a.kind==='valve'||a.kind==='flange'||a.kind==='mass'){
+          const kg=(a.kind==='valve')?valveWeightKG(a,sp,PSA):(Number(a.mass)||0);
+          if(kg>0) weights.set(pn,(weights.get(pn)||0)+kg);
+        }
         if(a.kind==='anchor'||a.kind==='nozzle'||a.kind==='hx'){
           c([[0,'ANC'],[5,pn],[11,'R'],[14,'000000']]);
           c([[0,CONT],[10,('ANCHOR-N'+nid+(a.kind!=='anchor'?'-'+a.kind.toUpperCase():'')).slice(0,20)]]);
@@ -2864,11 +2893,11 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           if(d===VUP){
             c([[0,'VSTP'],[5,pn],[16,'W'],R(2540,3,48),[60,'R']]);
             c([[0,CONT]]); c([[0,CONT],R(1000,2,58),R(0,3,68),R(0,3,78)]);
-          } else if(d===domAxis(nid)){
+          } else if(d===axis){   /* v27.2-N4: 벤드 N/F 는 해당 다리 축 */
             c([[0,'LINE'],[5,pn],[16,'W'],R(2540,3,38)]);
             c([[0,CONT]]); c([[0,CONT],R(1000,2,58),R(0,3,68),R(0,3,78)]);
           } else {                                   /* v26-I2: 횡 단축(수평관·라이저 공통) — F1 순환규칙으로 1:1 출력 */
-            guidCard(pn,domAxis(nid),[d],0);
+            guidCard(pn,axis,[d],0);
           }
           toolext(`STRUT ${pn} ${dr}`);
         } else if(a.kind==='rod'){
@@ -2880,23 +2909,28 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           toolext(`ROD ${pn}`);
           manual.push(`${pn}(N${nid}) 로드 행어 — AutoPipe 에서 지지 타입을 Rigid Rod 로 변경 권장`);
         } else if(a.kind==='vspring_hanger'||a.kind==='vspring_support'){
-          const h=hangersByNode[nid];
-          const rate=(a.rate>0)?a.rate:(h&&h.rate>0?h.rate:0);
+          const h=nextHanger(nid,a.kind);
+          const qty=(a.qty>0)?Math.max(1,Math.round(a.qty)):(a.form==='double'?2:1);
+          /* v27.2-N1: 사용자 입력 강성은 단품값 → ×수량 = 등가 행어 1개(NUM=1). 엔진(k=rate×mult)과 동일. h.rate 는 이미 합산값. 설계하중은 절점 총값. */
+          const rate=(a.rate>0)?a.rate*qty:(h&&h.rate>0?h.rate:0);
           const load=(a.load>0)?a.load:(h&&h.load>0?h.load:0);
-          c([[0,'SPRG'],[5,pn],[16,(up==='Z'?'Z':'Y')+'1'],R(load,3,28),R(rate,3,38),[44,'FIG B-268'],[60,'H']]);
+          /* v27.2-N2: U?(col16-17) N=사용자 설계값(COLD·RATE 사용) / Y=미설계(AutoPIPE 가 선정, 값 무시). 종전 'Y1' 고정은 기입값을 AutoPIPE 가 버리게 함.
+             컬럼 배치는 실물 Export(_fixture_v25.ntl) 그대로: 플래그@16, NUM@17, COLD 끝28, RATE 끝38, FIG B-268@44, SYMB@60(H 행어/C 캔). */
+          const des=(load>0&&rate>0)?'N':'Y';
+          c([[0,'SPRG'],[5,pn],[16,des+'1'],R(load,3,28),R(rate,3,38),[44,'FIG B-268'],[60,(a.kind==='vspring_support')?'C':'H']]);
           c([[0,CONT],[50,'N'],R(1000,2,78)]);   /* v26-I3: 끝컬럼 78 (실물) */
           c([[0,CONT],R(0.150,3,58),R(0,3,68),R(0,3,78)]);
-          if(!(rate>0)||!(load>0)) manual.push(`${pn}(N${nid}) 스프링 값 미확정(0) — 해석 후 내보내면 도구 설계값이 기입됨`);
-          if(a.form==='double'||a.qty>1) manual.push(`${pn}(N${nid}) 스프링 ×${a.qty>0?Math.round(a.qty):2} — 기입값은 유효 총량, AutoPipe 에서 확인`);
+          if(!(rate>0)||!(load>0)) manual.push(`${pn}(N${nid}) 스프링 값 미확정(0) — U?=Y(AutoPIPE 선정)로 출력. 해석 후 내보내면 도구 설계값이 기입됨`);
+          if(qty>1) manual.push(`${pn}(N${nid}) 스프링 ×${qty} — 등가 행어 1개(NUM=1): 총하중 ${load.toFixed(0)} N · 등가강성 ${rate.toFixed(1)} N/mm(단품 ${(rate/qty).toFixed(1)} × ${qty}). 실제 수량으로 나누려면 AutoPIPE 지지 속성 Number of hangers 사용`);
         } else if(a.kind==='constant_hanger'||a.kind==='constant_support'){
-          const h=hangersByNode[nid];
+          const h=nextHanger(nid,a.kind);
           const load=(a.load>0)?a.load:(h&&h.load>0?h.load:0);
-          c([[0,'CONS'],[5,pn],[16,(up==='Z'?'Z':'Y')+'1'],R(load,3,28),[60,'H']]);
+          c([[0,'CONS'],[5,pn],[16,((load>0)?'N':'Y')+'1'],R(load,3,28),[60,(a.kind==='constant_support')?'C':'H']]);   /* v27.2-N2 */
           c([[0,CONT]]); c([[0,CONT],R(1000,2,58),R(0,3,68),R(0,3,78)]);
           if(!(load>0)) manual.push(`${pn}(N${nid}) 콘스턴트 하중 미확정(0) — 해석 후 내보내면 도구 설계값이 기입됨`);
         } else if(a.kind==='guide'){
           /* v26-I2: 엔진 guide 구속축과 동일 규칙(수평관=횡1축, 라이저=X·Z) — 구속 쌍에 갭, 자유 쌍에 2540 */
-          const ax=domAxis(nid); const lat=[0,1,2].filter(d=>d!==ax&&d!==VUP);
+          const ax=axis; const lat=[0,1,2].filter(d=>d!==ax&&d!==VUP);
           guidCard(pn,ax,lat,(a.gap>0)?a.gap:0);
           if(ax===VUP) manual.push(`${pn}(N${nid}) 라이저 가이드 — X·Z 2축 구속으로 출력(갭슬롯 전부 밀착). AutoPipe 에서 의도한 횡축만 구속하려면 반대쪽 쌍에 2540 입력`);
           if(a.axis) toolext(`AXIS ${pn} guide ${a.axis}`);
@@ -2908,8 +2942,8 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           const dir=a.dir||'axial'; const vec=[0,0,0];
           if(dir==='X'||dir==='Y'||dir==='Z') vec[({X:0,Y:1,Z:2})[dir]]=1;
           else if(dir==='vertical') vec[VUP]=1;
-          else if(dir==='lateral'){ const axd=domAxis(nid); const d=[0,1,2].find(x=>x!==axd&&x!==VUP); vec[d==null?0:d]=1; }
-          else vec[domAxis(nid)]=domSign(nid);
+          else if(dir==='lateral'){ const axd=axis; const d=[0,1,2].find(x=>x!==axd&&x!==VUP); vec[d==null?0:d]=1; }
+          else vec[axis]=axSign;
           c([[0,'DAMP'],[5,pn]]);
           c([[0,CONT],R(vec[0],3,58),R(vec[1],3,68),R(vec[2],3,78)]);
           c([[0,CONT],R(1000,2,58),R(0,3,68),R(0,3,78)]);
@@ -2919,13 +2953,13 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
         } else if(a.kind==='valve'){
           const wkg=valveWeightKG(a,sp,PSA);
           toolext(`VALVE ${pn} TYPE ${a.vtype||'gate'} CLASS ${a.vclass||'150'} END ${a.vend||'flanged'} MASS ${wkg.toFixed(2)}`);
-          manual.push(`${pn}(N${nid}) 밸브 ${wkg.toFixed(0)} kg — AutoPipe 컴포넌트 라이브러리로 수동 배치 필요`);
+          manual.push(`${pn}(N${nid}) 밸브 ${wkg.toFixed(0)} kg — WGT 등가중량 카드로 전달(v27.2). 실제 VALV 부품으로 교체 시 이 WGT 를 제거(중복 중량 방지)`);
         } else if(a.kind==='flange'){
           toolext(`FLANGE ${pn} CLASS ${a.vclass||'150'} MASS ${a.mass>0?a.mass:0}`);
-          manual.push(`${pn}(N${nid}) 플랜지 — AutoPipe 에서 수동 배치 필요`);
+          manual.push(`${pn}(N${nid}) 플랜지 — 지정 질량은 WGT 로 전달(v27.2). 실제 플랜지 배치 시 중복 중량 제거`);
         } else if(a.kind==='mass'){
           toolext(`MASS ${pn} KG ${a.mass||0}`);
-          manual.push(`${pn}(N${nid}) 집중질량 ${a.mass||0} kg — AutoPipe 에서 수동 입력 필요`);
+          manual.push(`${pn}(N${nid}) 집중질량 ${a.mass||0} kg — WGT 카드로 전달(v27.2)`);
         } else if(a.kind==='force'){
           toolext(`FORCE ${pn} FX ${a.fx||0} FY ${a.fy||0} FZ ${a.fz||0} MX ${a.mx||0} MY ${a.my||0} MZ ${a.mz||0}`);
           manual.push(`${pn}(N${nid}) 임의하중 — AutoPipe Imposed load 로 수동 입력 필요`);
@@ -2937,6 +2971,11 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           toolext(`REDUCER ${pn} ${a.dnLarge||'?'} ${a.dnSmall||'?'}`);
           manual.push(`${pn}(N${nid}) 리듀서 — AutoPipe 에서 수동 배치 필요`);
         }
+      });
+      /* v27.2-N5: WGT — Bentley Batch Input: POINT col6-10(5번째 문자 N/F/M 가능), WEIGH col21-30(S 단위계 N), 항상 연직 하향. 같은 부착점은 합산. */
+      weights.forEach((kg,point)=>{
+        c('***  PSA WGT FROM COMPONENT METADATA');
+        c([[0,'WGT'],[5,point],R(kg*9.80665,3,28)]);
       });
     }
 
@@ -2959,7 +2998,7 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     c('***');
 
     /* ---------------- 세그먼트 본문 ---------------- */
-    const consumedBend=new Set(), supDone=new Set();
+    const consumedBend=new Set(), supDone=new Set(), deferred=[];   /* v27.2-N4 */
     let pipeNo=0;
     segs.forEach((seg,si)=>{
       const sp=seg.sp, s0=byId[seg.start];
@@ -2984,7 +3023,7 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
       c([[0,'***  Wall Thickness'],R(sp.t||0,3,53)]);
       toolext(`SPEC ${seg.names[0]} CA ${sp.CA||0} SG ${sp.SG==null?1:sp.SG} CYC ${sp.cyc||7000} EFF ${sp.Eff==null?1:sp.Eff} MTOL ${sp.mtol==null?0.125:sp.mtol} W ${sp.W==null?1:sp.W}`);   /* v26-I6/E18 */
       /* 시작점 지지 + OPER */
-      if(!supDone.has(seg.start)){ supDone.add(seg.start); emitSupports(seg.start,seg.names[0],sp); }
+      if(!supDone.has(seg.start)){ supDone.add(seg.start); if(bendNodes.has(seg.start)) deferred.push(()=>emitSupports(seg.start,seg.names[0],sp)); else emitSupports(seg.start,seg.names[0],sp); }   /* v27.2-N4 */
       c([[0,'OPER'],[5,seg.names[0]],[14,'1'],R(sp.Tdesign==null?20:sp.Tdesign,3,28),R(sp.P||0,3,43)]);
       /* RUN/BEND 체인 */
       let prev=byId[seg.start];
@@ -2994,20 +3033,26 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
         const bendAtt=(b.att||[]).find(a=>a.kind==='bend'&&!consumedBend.has(b.id));
         if(bendAtt){
           consumedBend.add(b.id);
-          const bl=(bendAtt.bendKind==='short')?'S':'L';
-          c([[0,'BEND'],[5,pn],R(off[0],3,28),R(off[1],3,38),R(off[2],3,48),[54,bl]]);
+          /* v27.2-N3: RAD(col51-60) = S / L / 3D / 5D 토큰 또는 실제 반경 mm(Bentley BEND.RAD: 'or enter the actual radius value'). 종전은 3D/5D·사용자 R 도 'L' 로 나가 AutoPIPE 모델 반경이 PSA 와 달랐음.
+             MDPT(col61-70) = 곡관 중앙(M) 부착점 사용 시 중간점 비율(기본 50 %) — AutoPIPE 가 TIP 명 + 'M' 점을 자동 생성. [확인 필요: AutoPIPE 25 임포트 실측] */
+          const radTok=(bendAtt.R>0)?null:({short:'S',long:'L','3d':'3D','5d':'5D'}[bendAtt.bendKind||'long']||'L');
+          const midPct=midNodes.has(b.id)?(bendAtt.midPercent>0?bendAtt.midPercent:50):null;
+          c([[0,'BEND'],[5,pn],R(off[0],3,28),R(off[1],3,38),R(off[2],3,48),...(radTok?[[54,radTok]]:[R(bendAtt.R,3,58)]),...(midPct!=null?[R(midPct,1,68)]:[])]);
           if(bendAtt.R>0||['3d','5d'].includes(bendAtt.bendKind||'')){
             toolext(`BENDR ${pn} ${bendAtt.R>0?('R '+bendAtt.R):('KIND '+bendAtt.bendKind)}`);
-            manual.push(`${pn}(N${b.id}) 벤드 반경 비표준(${bendAtt.R>0?bendAtt.R+'mm':bendAtt.bendKind}) — AutoPipe 에서 반경 수동 지정`);
+            manual.push(`${pn}(N${b.id}) 벤드 반경 ${bendAtt.R>0?(bendAtt.R+' mm'):String(bendAtt.bendKind).toUpperCase()} — BEND 카드 RAD 필드에 기입(v27.2, 종전 'L' 고정). AutoPIPE 임포트 후 반경 확인 [확인 필요]`);
           }
         } else {
           c([[0,'RUN'],[5,pn],R(off[0],3,28),R(off[1],3,38),R(off[2],3,48)]);
         }
         c([[0,'***  Global Coordinates'],R(b.x,3,53),R(b.y,3,63),R(b.z,3,73)]);
-        if(!supDone.has(b.id)){ supDone.add(b.id); emitSupports(b.id,pn,specOf(e)); }
+        if(!supDone.has(b.id)){ supDone.add(b.id);
+          /* v27.2-N4: 벤드 절점의 N/F/M 점은 다음 점으로 곡관이 확정된 뒤 존재 → 벤드 절점 지지·중량 카드는 기하 정의가 끝난 뒤 출력 */
+          if(bendNodes.has(b.id)) deferred.push(()=>emitSupports(b.id,pn,specOf(e))); else emitSupports(b.id,pn,specOf(e)); }
         prev=b;
       });
     });
+    deferred.forEach(fn=>fn());
 
     /* ---------------- 꼬리 (실물 복제) ---------------- */
     c('BPOP      None      None      None       1   N N N              1.000     1.000');
@@ -3321,7 +3366,7 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     catch(e){ console.error('NTL export error',e); }
     try{ /* v24-X1/X2: 노트·수동입력 목록은 별도 README 로 (NTL 본문은 실물 문법) */
       const nts=(buildNTL._notes||[]);
-      const rd=['AutoPIPE NTL 임포트 안내 (B31.1 도구 v24 — 실물 문법판)','==================================================','',
+      const rd=['AutoPIPE NTL 임포트 안내 (B31.1 도구 v27.2 — 실물 문법판 + R4 보정)','==================================================','',
         '이 NTL 은 AutoPipe 25.00.01.213 이 실제 Export 한 파일에서 측정·확정한',
         '문법(80컬럼 고정폭 · CRLF · ASCII · NTL_V25_GRAMMAR.md)으로 생성됨.',
         "('***' 행은 AutoPipe 가 무시하는 주석 — 그 중 TOOLEXT/MAP 주석은",
@@ -3331,8 +3376,11 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
         ' 2) 스프링/콘스턴트 값이 0 이면: 본 도구에서 해석 후 다시 내보내면',
         '    도구 설계값(냉간하중/스프링율)이 기입됩니다.',
         ' 3) 아래 [수동 입력 필요] 항목은 실물 NTL 카드로 전달할 수 없어',
-        '    AutoPipe 에서 직접 입력해야 합니다 (밸브/플랜지/집중질량/임의하중/',
-        '    앵커 부가 F·M·D/스너버 정격/비표준 벤드반경/rest·spring DOUBLE).',
+        '    AutoPipe 에서 직접 입력해야 합니다 (임의하중/앵커 부가 F·M·D/스너버 정격/rest ×N).',
+        '    v27.2: 밸브·플랜지·집중질량은 WGT 등가중량 카드로, 벤드 반경(3D/5D/사용자 R)은 BEND RAD 로,',
+        '    스프링 ×N 은 등가 1개(총하중·단품강성×N, U?=N)로, 벤드(TIP) 절점의 지지는 점명 5번째 문자',
+        '    N/M/F(입구 접점/곡관 중앙/출구 접점, 부속 편집기에서 선택·기본 N)로 전달됩니다.',
+        '    실제 VALV 부품으로 교체할 때는 같은 점의 WGT 를 지워 중량 이중계상을 막으세요.',
         ' 4) 대체 경로: 함께 생성된 .pcf(ISOGEN) 임포트도 지원됩니다.',
         ' 5) [확인 필요] AutoPIPE 임포트 시 분기 세그먼트 첫 점 = 공유 점명 (예: SEG  A01  B — AutoPIPE 케이스2',
         '    리스팅 "Segment B: First Node A11" 관례, v27-F2). 분기가 본관과 미연결로 읽히면 본 도구에 알려주세요.','',
@@ -3700,6 +3748,7 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     });
     var byName = {};            // 점명 -> nodeId
     var lastPt = null;          // 마지막 정의 점명 (이름 없는 ANC 등의 대상)
+    var skipWGT = false;   /* v27.2-N5 */
     var prevId = null;          // 체인 직전 노드
     var curAbs = [0, 0, 0];     // 현재 절대좌표 (mm)
     var segIdx = -1;
@@ -3781,6 +3830,9 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     }
     function attTo(name, att, what) {
       var nm = String(name || '').trim() || lastPt;
+      if (nm.length === 5 && /[NFM]$/.test(nm) && byName[nm] == null && byName[nm.slice(0, 4).trim()] != null) {   /* v27.2-N4: 벤드 부착점 */
+        att.bendPoint = nm.charAt(4); nm = nm.slice(0, 4).trim();
+      }
       var nid = (nm && byName[nm] != null) ? byName[nm] : null;
       if (nid == null) { warnings.push('[' + what + "] 대상 점 '" + nm + "' 미상 — 건너뜁니다."); return null; }
       addAtt(model, nid, att, warnings, what);
@@ -3795,6 +3847,8 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
     }
     function handleToolext(s) {
       var tk = s.split(/\s+/); var op = (tk[0] || '').toUpperCase(); var pn = tk[1];
+      var bpt = null;   /* v27.2-N4: TOOLEXT 점명 'A02N' 형(벤드 부착점) → 기준 점명 + bendPoint */
+      if (pn && byName[pn] == null && /[NFM]$/.test(pn) && byName[pn.slice(0, -1)] != null) { bpt = pn.slice(-1); pn = pn.slice(0, -1); }
       var nid = (pn && byName[pn] != null) ? byName[pn] : null;
       var kv = {}; for (var i = 2; i < tk.length - 1; i += 2) kv[tk[i].toUpperCase()] = tk[i + 1];
       if (op === 'SPEC') {                              // 세그 스펙 확장(CA/SG/CYC/EFF)
@@ -3812,14 +3866,14 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
       } else if (nid == null) {
         warnings.push("[TOOLEXT] 대상 점 '" + pn + "' 미상 — '" + op + "' 무시.");
       } else if (op === 'VALVE') {
-        var av = { kind: 'valve', vtype: (kv.TYPE || 'gate').toLowerCase(), vclass: kv.CLASS || '150', vend: (kv.END || 'flanged').toLowerCase() };
+        var av = { kind: 'valve', vtype: (kv.TYPE || 'gate').toLowerCase(), vclass: kv.CLASS || '150', vend: (kv.END || 'flanged').toLowerCase() }; if (bpt) av.bendPoint = bpt;
         if (num(kv.MASS, 0) > 0) av.mass = num(kv.MASS, 0);
         addAtt(model, nid, av, warnings, 'TOOLEXT VALVE');
       } else if (op === 'FLANGE') {
-        var af = { kind: 'flange' }; if (num(kv.MASS, 0) > 0) af.mass = num(kv.MASS, 0); if (kv.CLASS) af.vclass = kv.CLASS;
+        var af = { kind: 'flange' }; if (num(kv.MASS, 0) > 0) af.mass = num(kv.MASS, 0); if (kv.CLASS) af.vclass = kv.CLASS; if (bpt) af.bendPoint = bpt;
         addAtt(model, nid, af, warnings, 'TOOLEXT FLANGE');
       } else if (op === 'MASS') {
-        addAtt(model, nid, { kind: 'mass', mass: num(kv.KG, 0) }, warnings, 'TOOLEXT MASS');
+        var am = { kind: 'mass', mass: num(kv.KG, 0) }; if (bpt) am.bendPoint = bpt; addAtt(model, nid, am, warnings, 'TOOLEXT MASS');
       } else if (op === 'FORCE') {
         var ao = { kind: 'force' };
         ['FX', 'FY', 'FZ', 'MX', 'MY', 'MZ'].forEach(function (k3) { if (num(kv[k3], 0)) ao[k3.toLowerCase()] = num(kv[k3], 0); });
@@ -3903,6 +3957,7 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           if (mw2 && curSpec) { curSpec.t = num(mw2[1], 0); continue; }
           var mt2 = /^\*\*\*\s+TOOLEXT\s+(.+)$/.exec(l);
           if (mt2) handleToolext(mt2[1].trim());
+          if (/^\*\*\*\s+PSA WGT FROM COMPONENT METADATA/.test(l)) skipWGT = true;   /* v27.2-N5: 자체 WGT 는 TOOLEXT 로 이미 복원 */
           continue;                                     // Global Coordinates / MAP / 기타 주석 무시
         }
         var kw = l.slice(0, 4).trim().toUpperCase();
@@ -3951,11 +4006,20 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           var nid2 = ensureNode(nm1, curAbs);
           if (prevId != null && prevId !== nid2)
             model.elems.push({ from: prevId, to: nid2, segId: (segIdx < 0 ? 0 : segIdx), spec: specSnapshot() });
-          if (kw === 'BEND') {
-            var bl = l.slice(54, 56).trim();
-            addAtt(model, nid2, { kind: 'bend', bendKind: (bl === 'S' ? 'short' : 'long') }, warnings, 'BEND');
+          if (kw === 'BEND') {   /* v27.2-N3: RAD(col51-60) S/L/nD/실반경, MDPT(col61-70) */
+            var bl = l.slice(50, 60).trim().toUpperCase(), bendA = { kind: 'bend', bendKind: 'long' }, mnd = /^(\d+)D$/.exec(bl);
+            if (bl === 'S') bendA.bendKind = 'short';
+            else if (mnd) { if (mnd[1] === '3' || mnd[1] === '5') bendA.bendKind = mnd[1] + 'd'; else warnings.push('[BEND] ' + nm1 + ' 반경 ' + bl + ' — 3D/5D 외 배수는 미지원, 장반경(L)으로 임포트.'); }
+            else if (Number(bl) > 0) bendA.R = Number(bl);
+            var mdp = num(l.slice(60, 70), 0); if (mdp > 0) bendA.midPercent = mdp;
+            addAtt(model, nid2, bendA, warnings, 'BEND');
           }
           prevId = nid2; lastPt = nm1;
+        } else if (kw === 'WGT') {   /* v27.2-N5: 외부 WGT → 집중질량(kg = N/9.80665); PSA 자체 WGT(마커 뒤)는 건너뜀 */
+          if (skipWGT) skipWGT = false;
+          else { var wN = num(l.slice(18, 30), 0);
+            if (wN > 0) attTo(l.slice(5, 10), { kind: 'mass', mass: +(wN / 9.80665).toFixed(3) }, 'WGT');
+            if (l.slice(30, 60).trim()) warnings.push('[WGT] ' + l.slice(5, 10).trim() + ' 집중중량 편심(DX/DY/DZ)은 미지원 — 절점 중량으로 임포트.'); }
         } else if (kw === 'ANC') {
           attTo(l.slice(5, 10), { kind: 'anchor' }, 'ANC');
         } else if (kw === 'VSTP') {
@@ -3966,12 +4030,12 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
             if ((vs1 != null && Math.abs(vs1 - 2540) < 0.5) !== (vs2 != null && Math.abs(vs2 - 2540) < 0.5))
               warnings.push('[VSTP] ' + l.slice(5, 10).trim() + ' 1방향(들림 허용) 지지 가능성(갭 ' + vs1 + '/' + vs2 + ') — 양방향 강체로 근사; 해석 후 반력 부호(들림) 확인. [W351]'); }
         } else if (kw === 'SPRG') {
-          var as2 = { kind: 'vspring_hanger', form: 'single' };
+          var as2 = { kind: (l.charAt(60) === 'C' ? 'vspring_support' : 'vspring_hanger'), form: 'single' };   /* v27.2-N2: SYMB C=캔 */
           var ld = num(l.slice(18, 29), 0), rt = num(l.slice(29, 39), 0);
           if (ld > 0) as2.load = ld; if (rt > 0) as2.rate = rt;
           attTo(l.slice(5, 10), as2, 'SPRG');
         } else if (kw === 'CONS') {
-          var ac2 = { kind: 'constant_hanger', form: 'single' };
+          var ac2 = { kind: (l.charAt(60) === 'C' ? 'constant_support' : 'constant_hanger'), form: 'single' };   /* v27.2-N2 */
           var ld2 = num(l.slice(18, 29), 0); if (ld2 > 0) ac2.load = ld2;
           attTo(l.slice(5, 10), ac2, 'CONS');
         } else if (kw === 'GUID') {
@@ -4619,6 +4683,8 @@ function syncAttFields(){
   pf.style.display=showParam?'':'none';
   $('#attDirFld').style.display=m.dir?'':'none';
   if($('#attAxisFld'))$('#attAxisFld').style.display=m.axis?'':'none';   /* v22-D4 */
+  if($('#attBendPtFld')){ const tn=nodeById((typeof ATT_EDIT!=='undefined'&&ATT_EDIT)?ATT_EDIT.node:state.sel); const onBend=!!(tn&&(tn.att||[]).some(a=>a.kind==='bend'));
+    $('#attBendPtFld').style.display=(onBend&&!['bend','tee','reducer','force'].includes(k))?'':'none'; }   /* v27.2-N4 */
   if($('#attGapFld'))$('#attGapFld').style.display=m.gap?'':'none';      /* v23-F2 */
   if($('#attAnchFld'))$('#attAnchFld').style.display=m.anch?'':'none';   /* v24-F5 */
   if($('#attStrutFld'))$('#attStrutFld').style.display=m.strut?'':'none';   /* v25-F8 */
@@ -5018,6 +5084,7 @@ function addAttachment(){
     if(m.rate){ const rt=parseFloat($('#attRate').value); if(rt>0) att.rate=rt; } // spring constant N/mm
   }
   if(m.dir) att.dir=$('#attDir').value;
+  if($('#attBendPtFld')&&$('#attBendPtFld').style.display!=='none'){ const bp=$('#attBendPt').value; if(['N','M','F'].includes(bp)) att.bendPoint=bp; }   /* v27.2-N4 */
   if(m.axis){ const ax=$('#attAxis')?$('#attAxis').value:'auto'; if(ax&&ax!=='auto') att.axis=ax; }   /* v22-D4 */
   if(m.gap){ const gp=parseFloat($('#attGap').value); if(gp>0) att.gap=gp; }   /* v23-F2: 가이드 갭 mm */
   if(m.strut){ const sd=$('#attStrutDir')?$('#attStrutDir').value:'V'; if(sd&&sd!=='V') att.dir=sd; }   /* v25-F8: V(기본)는 미저장 */
@@ -5103,6 +5170,7 @@ function startAttEdit(nid,idx){
   if(m.sup) set('#attLoad',a.load>0?+(a.load/9.80665).toFixed(1):'');   // N → kg 역변환
   if(m.rate) set('#attRate',a.rate>0?a.rate:'');
   if(m.dir) set('#attDir',a.dir||'axial');
+  set('#attBendPt',a.bendPoint||'auto'); syncAttFields();   /* v27.2-N4 (편집 대상 절점 기준으로 표시 갱신) */
   if(m.axis) set('#attAxis',a.axis||'auto');
   if(m.gap) set('#attGap',a.gap>0?a.gap:'');
   if(m.strut) set('#attStrutDir',a.dir||'V');   /* v25-F8 */
@@ -5130,7 +5198,7 @@ function renderAttPanel(){
     if(a.bendKind)extra+=' '+a.bendKind.toUpperCase(); else if(a.R)extra+=` R${(+CV.len.fromSI(a.R,U.sys)).toFixed(0)}`;
     if(a.kind==='tee'){ const tn={welding:'T용접',reinforced:'보강',unreinforced:'무보강',weldolet:'올렛',lateral:'Y'}[a.teeType||'welding']; extra+=' '+tn; if(a.teeType==='lateral'&&a.branchAngle)extra+=`${a.branchAngle}°`; if(a.branchDN)extra+=` Ø${a.branchDN}`; }
     if(a.vtype)extra+=` ${a.vtype}/${a.vclass}`;
-    if(a.mass)extra+=` ${a.mass}kg`; if(a.rate)extra+=` ${a.rate}N/mm`;
+    if(a.mass)extra+=` ${a.mass}kg`; if(a.rate)extra+=` ${a.rate}N/mm`; if(a.bendPoint)extra+=` @${a.bendPoint}`;   /* v27.2-N4 */
     if(a.kind==='force')extra+=` (${a.fx||0},${a.fy||0},${a.fz||0})N`;
     if(a.dir)extra+=` ${a.dir}`;
     if(a.axis)extra+=` 축${a.axis}`;   /* v22-D4 */
