@@ -3998,10 +3998,11 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
           if (pv2 != null) { if (curSpec) curSpec.P = pv2;
             if (!g._p0) { g.P = pv2; g._p0 = 1; }
             else if (Math.abs(g.P - pv2) > 1e-6) warnings.push('[OPER] 세그별 압력 상이 — 폼 기본값은 첫 값(' + g.P + 'MPa), 요소별 스펙은 각자 유지.'); }
-        } else if (kw === 'RUN' || kw === 'BEND') {
+        } else if (kw === 'RUN' || kw === 'BEND' || kw === 'VALV' || kw === 'RED' || kw === 'NOZL') {   /* v27.2-N7: VALV/RED/NOZL 도 점 정의 카드 */
           if (curSpec && !curSpec._fin) finSpec();
           if (!curSpec) { curSpec = newSpec(); finSpec(); warnings.push('[RUN] PIPE 카드 없이 기하가 시작됨 — 기본 스펙 가정.'); }
           var nm1 = l.slice(5, 10).trim();
+          var prevBefore = prevId;
           curAbs = [curAbs[0] + num(l.slice(19, 29), 0), curAbs[1] + num(l.slice(29, 39), 0), curAbs[2] + num(l.slice(39, 49), 0)];
           var nid2 = ensureNode(nm1, curAbs);
           if (prevId != null && prevId !== nid2)
@@ -4013,8 +4014,29 @@ window.PSA = { MATERIALS, SCHEDULES, PIPE_SIZES, INSULATION, insulWeightPerM,
             else if (Number(bl) > 0) bendA.R = Number(bl);
             var mdp = num(l.slice(60, 70), 0); if (mdp > 0) bendA.midPercent = mdp;
             addAtt(model, nid2, bendA, warnings, 'BEND');
+          } else if (kw === 'VALV') {   /* v27.2-N7: 밸브 길이는 직관 요소로, 밸브 부속(질량)은 끝점에 */
+            var vt = l.slice(10, 20).trim().toUpperCase(), vk = /GLOBE/.test(vt) ? 'globe' : /CHECK/.test(vt) ? 'check' : 'gate';
+            var av2 = { kind: 'valve', vtype: vk, vend: /-B$/.test(vt) ? 'bw' : 'flanged', vclass: (/^\d+$/.test(l.slice(55, 60).trim()) ? l.slice(55, 60).trim() : '150') };
+            var vkg = num(l.slice(60, 70), 0); if (vkg > 0) av2.mass = vkg;
+            addAtt(model, nid2, av2, warnings, 'VALV');
+            var vlen = Math.hypot(num(l.slice(19, 29), 0), num(l.slice(29, 39), 0), num(l.slice(39, 49), 0));
+            warnings.push('[VALV] ' + nm1 + ' 밸브(' + vt + (vkg > 0 ? ', ' + vkg + ' kg' : ', 질량 미기재 → PSA 대표값') + ') — 길이 ' + vlen.toFixed(0) + ' mm 는 직관 요소로, 질량은 끝점 ' + nm1 + ' 에 집중. 몸체 강성은 배관과 동일 가정.');
+          } else if (kw === 'RED') {
+            addAtt(model, nid2, { kind: 'reducer' }, warnings, 'RED');
+            warnings.push('[RED] ' + nm1 + ' 리듀서 — 끝점에 reducer 부속으로 임포트(구경은 뒤따르는 PIPE 카드가 결정). 길이는 직관 요소.');
+          } else if (kw === 'NOZL') {
+            if (prevBefore != null) addAtt(model, prevBefore, { kind: 'nozzle' }, warnings, 'NOZL'); else addAtt(model, nid2, { kind: 'nozzle' }, warnings, 'NOZL');
+            warnings.push('[NOZL] ' + nm1 + ' 용기 노즐 — 용기측(이전 점)을 노즐 앵커로, 노즐 길이는 직관 요소로 임포트. AutoPIPE 노즐 유연성(' + (l.slice(10, 15).trim() || 'S') + ')은 미반영(강체).');
           }
           prevId = nid2; lastPt = nm1;
+        } else if (kw === 'FLA') {   /* v27.2-N7: 플랜지 — 점 부속(5번째 문자 N/F/M 허용). WGT col31-40 (S 단위계 N) */
+          var af2 = { kind: 'flange' }; var frt = l.slice(20, 25).trim(); if (frt && frt !== 'NS') af2.vclass = frt;
+          var fw = num(l.slice(30, 40), 0); if (fw > 0) af2.mass = +(fw / 9.80665).toFixed(3);
+          attTo(l.slice(5, 10), af2, 'FLA');
+        } else if (kw === 'TEE') {   /* v27.2-N7: 티 — 점 부속. TYPE W/R/U → welding/reinforced/unreinforced, 그 외 welding + 경고 */
+          var tt = l.slice(10, 12).trim().toUpperCase(), tmap = { W: 'welding', R: 'reinforced', U: 'unreinforced' };
+          if (!tmap[tt] && tt) warnings.push('[TEE] ' + l.slice(5, 10).trim() + " 티 형식 '" + tt + "' 미지원 → welding 으로 임포트(SIF 확인).");
+          attTo(l.slice(5, 10), { kind: 'tee', teeType: tmap[tt] || 'welding' }, 'TEE');
         } else if (kw === 'WGT') {   /* v27.2-N5: 외부 WGT → 집중질량(kg = N/9.80665); PSA 자체 WGT(마커 뒤)는 건너뜀 */
           if (skipWGT) skipWGT = false;
           else { var wN = num(l.slice(18, 30), 0);
