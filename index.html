@@ -449,7 +449,7 @@ input[readonly]{opacity:.6;cursor:not-allowed}
 </div>
 <div class="top">
   <div class="brand">
-    <b>PSA</b><span class="v" title="v27.3 — 밸브 몸체 강성(면간거리·강체 구간) · 용기 노즐 유연성(사용자 강성 6×6) · v27.2 — AutoPIPE NTL 보정 R4-N1~N5: N1 스프링 ×N = 단품강성×N 등가 1개, N2 SPRG/CONS U? 설계플래그 N/Y · SYMB H/C, N3 BEND RAD 실반경·3D/5D·MDPT, N4 벤드 절점 부착점 N/M/F(점명 5번째 문자), N5 밸브·플랜지·집중질량 WGT 카드 · v27.1 — Auto-Fix 탐색·패널 분할·수량 · v27 — 분기(Tee) 방향·각도·세그먼트 분리(AutoPIPE/CAESAR 관례): B1 분기=새 세그먼트(segMeta), B2 방향 패드+래터럴 각도→Δ, B3 엔진 티 기하각·W350~W354, B4 NTL 세그먼트 문자/TEE DIR·ANGLE·GEOM, B5 보고서 세그먼트 구성표 · v26.1 — v26 + AutoPIPE 25 실측 비교(SA7) 반영: AP-01 NTL 부식여유 내보내기/임포트, AP-02 절점 보고값 카테고리별 최대, AP-03 AutoPIPE 다방향 SRSS 응력식 옵션(AutoPIPE 기준 프리셋), AP-04 스프링율 120 N/mm 가정 표기 · v26: 엔진 보정 R2 그룹(E1~E17/I5)·S_A (1A)/(1B) 선택·후프응력 보고·지진 2축 포락·반력 6성분·B31.1-2022 재질표·NTL 임포트 보정·보고서 리비전 (v25: F8~F13)">B31.1 · v27.3</span><!-- v27.1-UI --><!-- v26-C1 / v26.1 / v27 -->
+    <b>PSA</b><span class="v" title="v27.4 — Auto-Fix 재설계: 최소 침습 선택(지지·구속 완화 우선), 유도외팔보식 루프 크기·수평 루프·통과 후 축소, 표준 스케줄 두께 · v27.3 — 밸브 몸체 강성(면간거리·강체 구간) · 용기 노즐 유연성(사용자 강성 6×6) · v27.2 — AutoPIPE NTL 보정 R4-N1~N5: N1 스프링 ×N = 단품강성×N 등가 1개, N2 SPRG/CONS U? 설계플래그 N/Y · SYMB H/C, N3 BEND RAD 실반경·3D/5D·MDPT, N4 벤드 절점 부착점 N/M/F(점명 5번째 문자), N5 밸브·플랜지·집중질량 WGT 카드 · v27.1 — Auto-Fix 탐색·패널 분할·수량 · v27 — 분기(Tee) 방향·각도·세그먼트 분리(AutoPIPE/CAESAR 관례): B1 분기=새 세그먼트(segMeta), B2 방향 패드+래터럴 각도→Δ, B3 엔진 티 기하각·W350~W354, B4 NTL 세그먼트 문자/TEE DIR·ANGLE·GEOM, B5 보고서 세그먼트 구성표 · v26.1 — v26 + AutoPIPE 25 실측 비교(SA7) 반영: AP-01 NTL 부식여유 내보내기/임포트, AP-02 절점 보고값 카테고리별 최대, AP-03 AutoPIPE 다방향 SRSS 응력식 옵션(AutoPIPE 기준 프리셋), AP-04 스프링율 120 N/mm 가정 표기 · v26: 엔진 보정 R2 그룹(E1~E17/I5)·S_A (1A)/(1B) 선택·후프응력 보고·지진 2축 포락·반력 6성분·B31.1-2022 재질표·NTL 임포트 보정·보고서 리비전 (v25: F8~F13)">B31.1 · v27.4</span><!-- v27.1-UI --><!-- v26-C1 / v26.1 / v27 -->
     <span class="sub">Power Piping Stress Analyzer</span>
   </div>
   <div class="spacer"></div>
@@ -5810,8 +5810,13 @@ function fixThicken(c,r){
   let did=false;
   const bump=(sp)=>{ const m=PSA.matProps(sp.matKey,sp.Tdesign,sp.Tamb); const tm=sp.P*sp.od/(2*(m.Sh*sp.Eff+sp.P*m.y))+sp.CA;
     const mtol=(sp.mtol!=null&&sp.mtol>=0)?sp.mtol:0.125, hoopT=(sp.P*sp.od/(2*(m.Sh*sp.Eff*(sp.W||1)+sp.P*m.y))+(sp.CA||0))/(1-mtol);   /* v27.1-AF-11: 후프(W304)도 만족하는 두께 */
-    const need=Math.ceil(Math.max(tm/(1-mtol), hoopT)*1.03*10)/10; if(need>sp.t){ const old=sp.t; sp.t=need; sp.sch='-'; sp.sizeLabel=`Ø${sp.od}×${need} (보강)`;
-      c.changes.push({type:'thicken',label:sp.sizeLabel,from:old,to:need}); return true;} return false; };
+    const need=Math.ceil(Math.max(tm/(1-mtol), hoopT)*1.03*10)/10; if(need>sp.t){ const old=sp.t;
+      /* v27.4-AF2-5: 같은 DN 의 표준 스케줄 중 요구 두께 이상 최소값 우선 (구매 가능한 규격), 없으면 사용자 정의 두께 */
+      let picked=null; const dnKey=sp.nominalDN?('DN'+Math.round(sp.nominalDN)):null; const row=dnKey&&PSA.PIPE_SIZES[dnKey];
+      if(row&&Math.abs(row.od-sp.od)<0.6){ const opts=Object.entries(row.t).filter(([k,v])=>v>=need).sort((p,q)=>p[1]-q[1]); if(opts.length) picked={sch:opts[0][0],t:opts[0][1]}; }
+      if(picked){ sp.t=picked.t; sp.sch=picked.sch; sp.sizeLabel=`${dnKey} SCH ${picked.sch} (Ø${sp.od}×${picked.t})`; }
+      else { sp.t=need; sp.sch='-'; sp.sizeLabel=`Ø${sp.od}×${need} (보강)`; }
+      c.changes.push({type:'thicken',label:sp.sizeLabel,from:old,to:sp.t,sch:sp.sch,need}); return true;} return false; };
   if(bump(c.spec)) did=true;
   for(const e of c.elems){ if(e.spec && bump(e.spec)) did=true; }
   if(did) c.log.push('압력설계 두께 보강(E402): 벽두께 증가');
@@ -5834,9 +5839,7 @@ function fixSnubbers(c,r){
     const hasLat=nd.att.some(a=>a.kind==='snubber'&&a.dir==='lateral'); const hasAx=nd.att.some(a=>a.kind==='snubber'&&a.dir==='axial');
     if(!hasLat){ nd.att.push({kind:'snubber',form:'single',dir:'lateral'}); n++; c.changes.push({type:'snubber',node:id,dir:'lateral'}); c.changedNodes.add(id); }
     if(!hasAx){ nd.att.push({kind:'snubber',form:'single',dir:'axial'}); n++; c.changes.push({type:'snubber',node:id,dir:'axial'}); c.changedNodes.add(id); }
-    for(const e of c.elems){ const nb=e.from===id?e.to:(e.to===id?e.from:null); if(nb!=null){ const m=c.nodes.find(x=>x.id===nb);
-      if(m&&!m.att.some(a=>a.kind==='snubber'&&a.dir==='lateral')){ m.att.push({kind:'snubber',form:'single',dir:'lateral'}); n++; c.changes.push({type:'snubber',node:nb,dir:'lateral'}); c.changedNodes.add(nb); } } }
-  }
+  }   /* v27.4-AF2-6: 인접 절점 자동 추가 삭제 — 실패 절점에만 */
   if(n)c.log.push(`지진 응력 초과(W303): 스너버 ${n}개 보강`);
   return n>0;
 }
@@ -5931,8 +5934,8 @@ function fixGuide(c,r){
 }
 /* v27.1-AF-9: 기존 루프 k 확대 — 크라운 두 절점을 up 방향으로 0.5H 더 밀어 H×1.5 (≤ 15 m) */
 function fixEnlargeLoop(c,k){
-  const lp=(c._loopList||[])[k]; if(!lp||lp.H>=15) return false;
-  const dH=lp.H*0.5; const n2=c.nodes.find(x=>x.id===lp.ids[1]), n3=c.nodes.find(x=>x.id===lp.ids[2]); if(!n2||!n3) return false;
+  const lp=(c._loopList||[])[k]; const cap=Math.max(10, Math.min(15, 1.2*(lp.Hest||10))); if(!lp||lp.H>=cap) return false;   /* v27.4: ≤ 10 m (극단 모델 15 m) */
+  const dH=Math.min(lp.H*0.25, cap-lp.H); const n2=c.nodes.find(x=>x.id===lp.ids[1]), n3=c.nodes.find(x=>x.id===lp.ids[2]); if(!n2||!n3) return false;
   [n2,n3].forEach(n=>{ n.x+=lp.up[0]*dH; n.y+=lp.up[1]*dH; n.z+=lp.up[2]*dH; c.changedNodes.add(n.id); });
   lp.H+=dH;
   const ch=c.changes.find(x=>x.type==='loop'&&x.nodes[0]===lp.ids[0]); if(ch) ch.H=lp.H;
@@ -5940,8 +5943,8 @@ function fixEnlargeLoop(c,k){
   c.log.push(`열팽창 초과(W302): 루프 N${lp.ids[0]}~N${lp.ids[3]} 높이 ${lp.H.toFixed(1)} m 로 확대`);
   return true;
 }
-function fixInsertLoop(c,r,forceKey){
-  c._loops=c._loops||0; if(c._loops>=5) return false;   /* v27.1-AF-6/7: 최대 5개 */
+function fixInsertLoop(c,r,forceKey,opt){
+  opt=opt||{}; c._loops=c._loops||0; if(c._loops>=3) return false;   /* v27.4-AF2-3: 최대 3개 */
   const looped=c._loopKeys||(c._loopKeys=new Set());
   const key=e=>e.from+'-'+e.to;
   const rmap={}; (r.nodeRes||[]).forEach(x=>{ const id=genToParent(x); rmap[id]=Math.max(rmap[id]||0, x.rExp||0); });   /* v27.1-AF-6: 절점별 최악 열팽창비 */
@@ -5957,10 +5960,20 @@ function fixInsertLoop(c,r,forceKey){
   const pick=forceKey?cand.find(x=>key(x.e)===forceKey):cand[0]; if(!pick) return false;   /* v27.1-AF-7 */
   const {e:best,L:bl,a,b}=pick;
   const d=[(b.x-a.x)/bl,(b.y-a.y)/bl,(b.z-a.z)/bl];
-  let up=[0,0,0]; const vi=upIdx(); up[vi]=1;
-  if(Math.abs(d[vi])>0.8){ up=[0,0,0]; up[(vi+1)%3]=1; }
+  const vi=upIdx(); const vertRun=Math.abs(d[vi])>0.8;
+  let up=[0,0,0];
+  if(vertRun){ up[(vi+1)%3]=1; if(Math.abs(d[(vi+1)%3])>0.8) { up=[0,0,0]; up[(vi+2)%3]=1; } }   // 라이저: 수평 방향
+  else if(opt.dir==='vert'){ up[vi]=1; }                                                            // 수직 루프(크라운 행어)
+  else { const h=[0,0,0]; for(let q=0;q<3;q++){ if(q===vi) continue; h[q]=1; if(Math.abs(d[q])<0.8) break; h[q]=0; } up=h; }   // 수평 횡방향 루프(기본)
+  if(!up.some(v=>v)) { up=[0,0,0]; up[vi]=1; }
   const Lrun=Math.max(bl, runLength(c,best));   /* v27.1-AF-11: 공선 직관열 길이로 루프 크기 산정 */
-  const H=Math.min(12, Math.max(3, Lrun*0.5*Math.min(3,Math.sqrt(worst)))), w=Math.min(bl*0.4,5);   // m  /* v27.1-AF-6 */
+  /* v27.4-AF2-3: 유도외팔보(guided cantilever) — 루프 한 다리가 직관열 열팽창의 절반 Δ/2 를 흡수: H = √(3·Ec·Do·(Δ/2)/S_A), S_A=1.25Sc+0.25Sh (f=1).
+     scale 0.7/1.0 후보 → 통과 후 trim 으로 최소 H. 2 ≤ H ≤ 10 m, w = 0.4H (1.5 ~ 4 m). */
+  const spL=best.spec?{...c.spec,...best.spec}:c.spec; const mp=PSA.matProps(spL.matKey,spL.Tdesign,spL.Tamb);
+  const eps=PSA.thermalStrain(spL.matKey,spL.Tdesign,spL.Tamb); const dHalf=eps*Lrun*1000/2;   // mm
+  const SA=1.25*mp.Sc+0.25*mp.Sh; const Hest=Math.sqrt(3*mp.Ecold*spL.od*dHalf/SA)/1000;     // m
+  const Hcap=Math.max(10, Math.min(15, 1.2*Hest));   /* 극단 모델(장대 라이저 양단 앵커 등)만 15 m 까지 — 작은 루프는 엘보 SIF 로 오히려 악화되므로 */
+  const H=Math.min(Hcap, Math.max(2, Hest*(opt.scale||1))), w=Math.min(4, Math.max(1.5, 0.4*H));
   const mid=[(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2];
   const P=(t)=>[mid[0]+d[0]*t, mid[1]+d[1]*t, mid[2]+d[2]*t];
   const newIds=[];
@@ -5969,15 +5982,16 @@ function fixInsertLoop(c,r,forceKey){
   const q2=[q1[0]+up[0]*H,q1[1]+up[1]*H,q1[2]+up[2]*H];
   const q3=[q4[0]+up[0]*H,q4[1]+up[1]*H,q4[2]+up[2]*H];
   const i1=add(q1),i2=add(q2),i3=add(q3),i4=add(q4);
-  const crown=c.nodes.find(x=>x.id===i2); crown.att.push({kind:'constant_hanger',form:'single'});
+  if(up[vi]===1){ const crown=c.nodes.find(x=>x.id===i2); crown.att.push({kind:'constant_hanger',form:'single'}); }   // 수직 루프: 크라운 콘스턴트
+  else { [i2,i3].forEach(id=>{ const n=c.nodes.find(x=>x.id===id); n.att.push({kind:'rest',form:'single'}); }); }    // 수평 루프: 코너 리지드 2 (v27.4)
   const sp=best.spec?{...best.spec}:undefined, sg=best.segId||0;
   c.elems=c.elems.filter(e=>e!==best);
   const mk=(f,t)=>({from:f,to:t,segId:sg,spec:sp?{...sp}:undefined});
   const ne=[mk(a.id,i1),mk(i1,i2),mk(i2,i3),mk(i3,i4),mk(i4,b.id)];
   ne.forEach(e=>{ c.elems.push(e); looped.add(key(e)); }); looped.add(key(best));
-  c._loops++; (c._loopList||(c._loopList=[])).push({ids:newIds.slice(),up:up.slice(),H:H});   /* v27.1-AF-9 */
-  c.changes.push({type:'loop',nodes:newIds,H:H,span:[a.id,b.id]});
-  c.log.push(`열팽창 초과(W302): N${a.id}–N${b.id} 직관에 신축루프 삽입(높이 ${H.toFixed(1)} m · 폭 ${w.toFixed(1)} m, 신규 N${i1}~N${i4})`);
+  const dirName=(up[vi]===1)?'수직':'수평'; c._loops++; (c._loopList||(c._loopList=[])).push({ids:newIds.slice(),up:up.slice(),H:H,w,dir:dirName,Hest});   /* v27.1-AF-9 / v27.4 */
+  c.changes.push({type:'loop',nodes:newIds,H:H,w,dir:dirName,Hest,span:[a.id,b.id]});
+  c.log.push(`열팽창 초과(W302): N${a.id}–N${b.id} 직관에 ${dirName} 신축루프 삽입(높이 ${H.toFixed(1)} m · 폭 ${w.toFixed(1)} m, 유도외팔보 추정 ${Hest.toFixed(1)} m, 신규 N${i1}~N${i4})`);
   return true;
 }
 /* v27.1-AF-3: 열팽창 과구속 완화 — 말단이 아닌(연결 요소 2개 이상) 중간 앵커/라인스톱 중 실패 절점에 가장 가까운 것 하나를 가이드로.
@@ -6000,14 +6014,55 @@ function fixRelaxAnchor(c,r){
   c.log.push(`열팽창 과구속(W302): 중간 ${was==='anchor'?'앵커':'라인스톱'} N${best.id} → 가이드로 완화`);
   return true;
 }
+/* v27.4-AF2-2: 열팽창 — 실패 절점에 가장 가까운 리지드 수직지지(rest / strut V)를 가변 스프링으로 (열이동을 허용해 2차 응력 완화) */
+function fixRestToSpring(c,r){
+  const fail=(r.nodeRes||[]).filter(x=>x.rExp>1.0).sort((p,q)=>q.rExp-p.rExp).map(genToParent); if(!fail.length) return false;
+  const pos=id=>{ const n=c.nodes.find(x=>x.id===id); return n?[n.x,n.y,n.z]:null; }; const fp=fail.map(pos).filter(Boolean);
+  const done=c._r2s||(c._r2s=new Set()); let best=null,bd=Infinity;
+  for(const n of c.nodes){ if(done.has(n.id)) continue; const a=(n.att||[]).find(x=>x.kind==='rest'||(x.kind==='strut'&&(!x.dir||x.dir==='V'))); if(!a) continue;
+    for(const p of fp){ const dd=Math.hypot(n.x-p[0],n.y-p[1],n.z-p[2]); if(dd<bd){bd=dd;best={n,a};} } }
+  if(!best) return false;
+  const was=best.a.kind; best.a.kind='vspring_hanger'; delete best.a.dir; best.a.form=best.a.form||'single'; done.add(best.n.id);
+  c.changes.push({type:'rest2spring',node:best.n.id,from:was}); c.changedNodes.add(best.n.id);
+  c.log.push(`열팽창 초과(W302): N${best.n.id} ${was==='rest'?'리지드':'스트러트'} → 가변 스프링 행어 (열이동 허용)`); return true;
+}
+/* v27.4-AF2-2: 열팽창 — 실패 절점에 가장 가까운 중간 가이드 제거(횡 구속이 열팽창을 막는 경우) */
+function fixRelaxGuide(c,r){
+  const fail=(r.nodeRes||[]).filter(x=>x.rExp>1.0).sort((p,q)=>q.rExp-p.rExp).map(genToParent); if(!fail.length) return false;
+  const pos=id=>{ const n=c.nodes.find(x=>x.id===id); return n?[n.x,n.y,n.z]:null; }; const fp=fail.map(pos).filter(Boolean);
+  const done=c._rg||(c._rg=new Set()); let best=null,bd=Infinity;
+  for(const n of c.nodes){ if(done.has(n.id)) continue; const k=(n.att||[]).findIndex(x=>x.kind==='guide'); if(k<0) continue;
+    for(const p of fp){ const dd=Math.hypot(n.x-p[0],n.y-p[1],n.z-p[2]); if(dd<bd){bd=dd;best={n,k};} } }
+  if(!best) return false;
+  best.n.att.splice(best.k,1); done.add(best.n.id);
+  c.changes.push({type:'relaxguide',node:best.n.id}); c.changedNodes.add(best.n.id);
+  c.log.push(`열팽창 초과(W302): N${best.n.id} 가이드 제거 (횡 열팽창 허용) — 설계 의도 확인 필요`); return true;
+}
+/* v27.4-AF2-4: 통과 후 루프 다듬기 — H×0.85 를 반복 시험, 통과 유지하는 최소 H */
+function shrinkLoopTo(c,k,H){
+  const lp=(c._loopList||[])[k]; if(!lp) return false; const dH=lp.H-H; if(!(dH>0)) return false;
+  const n2=c.nodes.find(x=>x.id===lp.ids[1]), n3=c.nodes.find(x=>x.id===lp.ids[2]); if(!n2||!n3) return false;
+  [n2,n3].forEach(n=>{ n.x-=lp.up[0]*dH; n.y-=lp.up[1]*dH; n.z-=lp.up[2]*dH; c.changedNodes.add(n.id); });
+  lp.H=H; const ch=c.changes.find(x=>x.type==='loop'&&x.nodes[0]===lp.ids[0]); if(ch) ch.H=H; return true;
+}
+/* v27.4-AF2-1: 침습도 벌점 — 같은 응력비면 지지 변경 < 중간지지 < 구속 완화 < 루프 */
+function fixPenalty(name,res){
+  const t={support:0,guide:0.01,snubber:0.02,loopsnub:0.01,loopshrink:0,rest2spring:0.01,midsup:0.02,'midsup+snub':0.03,relaxguide:0.02,relax:0.03,loopgrow:0.04}[name];
+  if(t!=null) return t;
+  if(name.startsWith('loop')){ const lp=(res&&res.c&&res.c._loopList||[]).slice(-1)[0]; return 0.08+0.01*(lp?lp.H:6); }
+  return 0.02;
+}
 /* v27.1-AF-11: 불합격 유형별 후보 행동 목록 */
 function actionsFor(c,r){
   const S=r.summary, codes=new Set((r.solutions||[]).map(s=>s.code)); const acts=[];
   const add=(name,fn)=>acts.push({name,fn});
   if(S.maxSusR>1.0||codes.has('W301')||codes.has('W310')){ add('support',t=>fixSupports(t,r)); midSpanCandidates(c,r,'sus',2).forEach(k=>add('midsup',t=>fixMidSupport(t,k,false))); }
-  if(S.maxOccR>1.0||codes.has('W303')){ add('snubber',t=>fixSnubbers(t,r)); add('guide',t=>fixGuide(t,r)); midSpanCandidates(c,r,'occ',2).forEach(k=>add('midsup+snub',t=>fixMidSupport(t,k,true)));
+  if(S.maxOccR>1.0||codes.has('W303')){ add('guide',t=>fixGuide(t,r)); add('snubber',t=>fixSnubbers(t,r)); midSpanCandidates(c,r,'occ',2).forEach(k=>add('midsup+snub',t=>fixMidSupport(t,k,true)));   /* v27.4-AF2-6: 가이드 먼저 */
     (c._loopList||[]).forEach((lp,k)=>{ add('loopsnub',t=>fixLoopSnubbers(t,k)); add('loopshrink',t=>fixShrinkLoop(t,k)); }); }   /* v27.1-AF-13 */
-  if(S.maxExpR>1.0||codes.has('W302')){ loopCandidates(c,r,3).forEach(k=>add('loop',t=>fixInsertLoop(t,r,k))); (c._loopList||[]).forEach((lp,k)=>add('loopgrow',t=>fixEnlargeLoop(t,k))); add('relax',t=>fixRelaxAnchor(t,r)); }
+  if(S.maxExpR>1.0||codes.has('W302')){
+    add('rest2spring',t=>fixRestToSpring(t,r)); add('relaxguide',t=>fixRelaxGuide(t,r)); add('relax',t=>fixRelaxAnchor(t,r));   /* v27.4-AF2-2: 지지측 해법 먼저 */
+    loopCandidates(c,r,2).forEach(k=>{ for(const dir of ['lat','vert']) for(const sc of [0.7,1.0]) add(`loop:${dir}:${sc}`,t=>fixInsertLoop(t,r,k,{dir,scale:sc})); });   /* v27.4-AF2-3 */
+    (c._loopList||[]).forEach((lp,k)=>add('loopgrow',t=>fixEnlargeLoop(t,k))); }
   return acts;
 }
 async function autoFix(){
@@ -6035,10 +6090,35 @@ async function autoFix(){
     if(codes.has('W311')) changed=fixSpringToConstant(c,r)||changed;
     if(changed) continue;
     const acts=actionsFor(c,r); let bt=null; const tr={pass,cur:+r.summary.maxRatio.toFixed(3),trials:[]};   /* v27.1-AF-12: 탐색 추적(콘솔 PSA_FIX_TRACE) */
-    for(const act of acts){ const res=trial(c,act.fn); tr.trials.push({name:act.name,ratio:res?+res.ratio.toFixed(3):null}); if(res&&(!bt||res.ratio<bt.ratio)) bt={...res,name:act.name}; await yieldUI(); if(performance.now()-T0>BUDGET) break; }
+    /* v27.4-AF2-1: 개선되는 행동 중 (응력비 + 침습도 벌점) 최소를 채택 — 통과(≤1)하는 행동이 있으면 그중 벌점 최소 */
+    for(const act of acts){ const res=trial(c,act.fn); if(res){ res.pen=fixPenalty(act.name,res); res.score=res.ratio+res.pen; }
+      tr.trials.push({name:act.name,ratio:res?+res.ratio.toFixed(3):null,score:res?+res.score.toFixed(3):null});
+      if(res&&res.ratio<r.summary.maxRatio-1e-6){ const okR=res.r.summary.fail===0, okB=bt&&bt.r.summary.fail===0;
+        if(!bt||(okR&&!okB)||(okR===okB&&res.score<bt.score)) bt={...res,name:act.name}; }
+      await yieldUI(); if(performance.now()-T0>BUDGET) break; }
+    /* v27.4-AF2-7: 단독으로 개선되는 행동이 없으면 2단 조합 — 루프 + (가이드 제거 | 리지드→스프링 | 앵커 완화). 루프 옆 가이드가 루프의 변형을 막아 단독 루프가 오히려 악화되는 경우(라이저 등) */
+    if(!bt){ for(const act of acts){ if(!act.name.startsWith('loop:')) continue; if(performance.now()-T0>BUDGET) break;
+        const t1=restoreCand(snapCand(c)); if(!act.fn(t1)) continue; const r1=runCand(t1); if(!r1||!r1.summary) continue;
+        for(const [nm2,f2] of [['relaxguide',fixRelaxGuide],['rest2spring',fixRestToSpring],['relax',fixRelaxAnchor]]){
+          const t2=restoreCand(snapCand(t1)); if(!f2(t2,r1)) continue; const r2=runCand(t2); if(!r2||!r2.summary) continue;
+          const res={c:t2,r:r2,ratio:r2.summary.maxRatio}; res.pen=fixPenalty(act.name,{c:t1})+fixPenalty(nm2,res); res.score=res.ratio+res.pen;
+          tr.trials.push({name:act.name+'+'+nm2,ratio:+res.ratio.toFixed(3),score:+res.score.toFixed(3)});
+          if(res.ratio<r.summary.maxRatio-1e-6){ const okR=r2.summary.fail===0, okB=bt&&bt.r.summary.fail===0; if(!bt||(okR&&!okB)||(okR===okB&&res.score<bt.score)) bt={...res,name:act.name+'+'+nm2}; }
+          await yieldUI(); } } }
     tr.pick=bt?bt.name:null; trace.push(tr);
-    if(bt && bt.ratio < r.summary.maxRatio-1e-6){ c=bt.c; continue; }
+    if(bt){ c=bt.c; continue; }
     break;   // 개선되는 행동이 없음
+  }
+  /* v27.4-AF2-4: 통과 상태면 삽입 루프를 다듬음 — H×0.85 반복, 통과를 유지하는 최소 H */
+  if(best.summary&&best.summary.fail===0&&(best.snap._loopList||[]).length){
+    let cc=restoreCand(best.snap); let rr=runCand(cc);
+    for(let k=0;k<(cc._loopList||[]).length;k++){ for(let it=0;it<6;it++){
+      if(performance.now()-T0>BUDGET) break;
+      const H=cc._loopList[k].H*0.85; if(H<2) break;
+      const t=restoreCand(snapCand(cc)); if(!shrinkLoopTo(t,k,H)) break; const r2=runCand(t);
+      if(r2&&r2.summary&&r2.summary.fail===0){ cc=t; rr=r2; trace.push({trim:k,H:+H.toFixed(2),ratio:+r2.summary.maxRatio.toFixed(3)}); } else break; } }
+    if(rr&&rr.summary&&rr.summary.fail===0){ (cc._loopList||[]).forEach(lp=>{ if(lp.H<(best.snap._loopList.find(x=>x.ids[0]===lp.ids[0])||{}).H-1e-9) cc.log.push(`루프 N${lp.ids[0]}~N${lp.ids[3]} 높이 ${lp.H.toFixed(1)} m 로 축소(통과 유지 최소)`); });
+      best={ snap:snapCand(cc), ratio:rr.summary.maxRatio, summary:rr.summary }; }
   }
   const bs=best.summary;
   state._fix={ nodes:best.snap.nodes, elems:best.snap.elems, spec:best.snap.spec, nextId:best.snap.nextId,
@@ -6076,16 +6156,18 @@ function renderFixPanel(){
       <div class="cbars"><div class="cbar"><i style="width:${pa}%;background:${ca}"></i><b>${a.toFixed(2)}</b></div>
       <div class="cbar"><i style="width:${pb}%;background:${cb}"></i><b>${b.toFixed(2)}</b></div></div></div>`; };
   // group changes
-  const g={loop:[],support:[],snubber:[],spring2const:[],thicken:[],relax:[],loopgrow:[],midsup:[],guide:[]};   /* v27.1-AF */
+  const g={loop:[],support:[],snubber:[],spring2const:[],thicken:[],relax:[],loopgrow:[],midsup:[],guide:[],rest2spring:[],relaxguide:[]};   /* v27.1-AF / v27.4 */
   (f.changes||[]).forEach(ch=>{ if(g[ch.type]) g[ch.type].push(ch); });
   const chip=(c,t)=>`<span class="chchip" style="background:${c}1a;color:${c};border-color:${c}55">${t}</span>`;
   let chHtml='';
-  if(g.loop.length){ g.loop.forEach(ch=>chHtml+=`<div class="chrow">${chip('#33d399','신축루프')} N${ch.span[0]}–N${ch.span[1]} 직관 → 높이 ${ch.H.toFixed(0)}m 루프 삽입 <span class="nw">신규 N${ch.nodes[0]}~N${ch.nodes[ch.nodes.length-1]}</span></div>`); }
+  if(g.loop.length){ g.loop.forEach(ch=>chHtml+=`<div class="chrow">${chip('#33d399','신축루프')} N${ch.span[0]}–N${ch.span[1]} 직관 → ${ch.dir||''} 루프 높이 ${ch.H.toFixed(1)} m · 폭 ${(ch.w||0).toFixed(1)} m${ch.Hest?` (유도외팔보 추정 ${ch.Hest.toFixed(1)} m)`:''} <span class="nw">신규 N${ch.nodes[0]}~N${ch.nodes[ch.nodes.length-1]}</span></div>`); }
+  if(g.rest2spring.length){ chHtml+=`<div class="chrow">${chip('#9fd4b0','지지 변경')} ${g.rest2spring.map(c=>'N'+c.node+'('+(c.from==='rest'?'리지드':'스트러트')+'→가변 스프링)').join(', ')} — 열이동 허용</div>`; }   /* v27.4 */
+  if(g.relaxguide.length){ chHtml+=`<div class="chrow">${chip('#4dd0e1','가이드 제거')} ${g.relaxguide.map(c=>'N'+c.node).join(', ')} — 횡 열팽창 허용, 설계 의도 확인 필요</div>`; }   /* v27.4 */
   if(g.support.length){ chHtml+=`<div class="chrow">${chip('#39bdf8','지지 추가')} 스프링 행어 ${g.support.length}개 → ${g.support.map(c=>'N'+c.node).join(', ')}</div>`; }
   if(g.snubber.length){ const byn={}; g.snubber.forEach(c=>{byn[c.node]=byn[c.node]||[];byn[c.node].push(c.dir==='lateral'?'횡':'축');});
     chHtml+=`<div class="chrow">${chip('#f5a623','지진 보강')} 스너버 ${g.snubber.length}개 → ${Object.keys(byn).map(n=>'N'+n+'('+byn[n].join('/')+')').join(', ')}</div>`; }
   if(g.spring2const.length){ chHtml+=`<div class="chrow">${chip('#c89bf5','행어 변경')} 변동과다 스프링 ${g.spring2const.length}개 → 콘스턴트 (${g.spring2const.map(c=>'N'+c.node).join(', ')})</div>`; }
-  if(g.thicken.length){ g.thicken.forEach(ch=>chHtml+=`<div class="chrow">${chip('#ff8b8f','두께 보강')} ${ch.label}: t ${ch.from}→${ch.to}mm</div>`); }
+  if(g.thicken.length){ g.thicken.forEach(ch=>chHtml+=`<div class="chrow">${chip('#ff8b8f','두께 보강')} ${ch.label}: t ${ch.from}→${ch.to} mm${ch.need?` (요구 ${ch.need} mm${ch.sch&&ch.sch!=='-'?', 표준 스케줄':''})`:''}</div>`); }
   if(g.loopgrow.length){ const last={}; g.loopgrow.forEach(c=>{ last[c.nodes[0]]=c; }); chHtml+=`<div class="chrow">${chip('#9fd4b0','루프 확대')} ${Object.values(last).map(c=>'N'+c.nodes[0]+'~N'+c.nodes[3]+' → 높이 '+c.H.toFixed(1)+'m').join(', ')}</div>`; }   /* v27.1-AF-9 */
   if(g.midsup.length){ chHtml+=`<div class="chrow">${chip('#39bdf8','중간 지지')} ${g.midsup.map(c=>'N'+c.span[0]+'–N'+c.span[1]+' 중점 N'+c.node+(c.snub?'(리지드+스너버)':'(리지드)')).join(', ')}</div>`; }   /* v27.1-AF-11 */
   if(g.guide.length){ chHtml+=`<div class="chrow">${chip('#8b9bff','가이드')} ${g.guide.map(c=>'N'+c.node).join(', ')} 횡 구속 추가</div>`; }
@@ -6110,7 +6192,7 @@ function renderFixPanel(){
         <button id="fixApply" class="aff">이 개선안 적용</button>
         <button id="fixRevert">되돌리기</button>
       </div>
-      <div class="auto">현재 3D 화면은 개선안 <b style="color:#33d399">미리보기</b>입니다(변경부 녹색 강조). 루프 높이·폭은 m 단위이며 응력비에 따라 자동 확대됩니다. ‘적용’ 시 확정되며, ‘되돌리기’ 또는 ✕로 원래 모델로 복귀합니다. 적용 후 [해석 실행]으로 재확인하세요.</div>
+      <div class="auto">현재 3D 화면은 개선안 <b style="color:#33d399">미리보기</b>입니다(변경부 녹색 강조). 루프 높이·폭은 m 단위 — 유도외팔보 식으로 추정한 뒤 통과를 유지하는 최소 크기까지 줄인 값입니다. 지지장치 변경(스프링화·가이드 제거·앵커 완화)이 루프보다 먼저 시도됩니다. ‘적용’ 시 확정되며, ‘되돌리기’ 또는 ✕로 원래 모델로 복귀합니다. 적용 후 [해석 실행]으로 재확인하세요.</div>
     </div>`;
   pn.classList.add('show');
   $('#fixClose').onclick=$('#fixRevert').onclick=()=>{ pn.classList.remove('show'); endFixPreview(false); };
@@ -6119,7 +6201,8 @@ function renderFixPanel(){
 function applyFix(){
   const f=state._fix; if(!f)return;
   // model is already previewed into state; just commit it
-  const sp=f.spec; if(sp){ if(sp.sch==='-'){ $('#mNps').value='custom'; fillSch(); $('#mOD').value=sp.od; $('#mWT').value=sp.t; } }
+  const sp=f.spec; if(sp){ if(sp.sch==='-'){ $('#mNps').value='custom'; fillSch(); $('#mOD').value=sp.od; $('#mWT').value=sp.t; }
+    else if(sp.nominalDN&&[...$('#mNps').options].some(o=>o.value==='DN'+Math.round(sp.nominalDN))){ $('#mNps').value='DN'+Math.round(sp.nominalDN); fillSch(); if($('#mSch')&&[...$('#mSch').options].some(o=>o.value===sp.sch)) $('#mSch').value=sp.sch; } }   /* v27.4-AF2-5 */
   endFixPreview(true);              // keep current (improved) model, discard backup
   state.result=null; state.sel=null;
   $('#fixPanel').classList.remove('show');
