@@ -307,7 +307,7 @@ input[readonly]{opacity:.6;cursor:not-allowed}
 .dropzone.show{display:flex}
 .dzinner{text-align:center;color:var(--acc);font-size:18px;font-weight:700}
 .dzinner span{display:block;margin-top:8px;font-size:12px;font-weight:400;color:var(--dim)}
-#cv{flex:1;display:block;width:100%;cursor:grab}
+#cv{flex:1 1 0px;min-height:0;min-width:0;display:block;width:100%;cursor:grab}   /* v27.3-UI-2: min-height:0 — 캔버스 그리기버퍼(DPR 배)의 종횡비가 flex 최소높이로 번져 캔버스가 패널보다 커지고 모델 중심이 화면 아래로 밀리던 결함 */
 #cv:active{cursor:grabbing}
 
 /* legend */
@@ -5626,6 +5626,8 @@ function initThree(){
   scene.add(gridHelper); applyUpAxisGrid();
   addAxes();
   resize(); window.addEventListener('resize',resize);
+  /* v27.3-UI-2: 패널 크기 변화(분할선·창 최대화·패널 접기)마다 캔버스 버퍼·종횡비 재설정 → 모델 중심 유지 */
+  if(window.ResizeObserver){ const vpc=document.getElementById('vpCenter'); if(vpc) new ResizeObserver(()=>{ try{ resize(); }catch(e){} }).observe(vpc); }
   /* v27.1-UI-1: 패널 폭 분할선 */
   (function(){ const app=document.querySelector('.app'); if(!app) return;
     const KEY='psa_panel_w'; const LIM={L:[230,560],R:[240,600]}; const DEF={L:318,R:312};
